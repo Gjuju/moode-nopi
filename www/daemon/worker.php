@@ -3178,6 +3178,10 @@ function runQueuedJob() {
 			}
 			workerLog('worker: USB audio hotplug: output device ' . $cardNum . ':' . $deviceName);
 			setOutputDevice($cardNum, $deviceName);
+			// DAC quiet start: the udev prime ran before this re-selection
+			if ($queueArgs[0] == 'add' && ($_SESSION['dac_prime'] ?? '0') == '1') {
+				sysCmd('/usr/local/bin/moode-dac-prime controlC' . $cardNum);
+			}
 			$_SESSION['w_queueargs'] = '1,0'; // $deviceChange,$mixerChange
 			// Fall through to mpdcfg
 		case 'mpdcfg':
