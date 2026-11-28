@@ -1276,7 +1276,29 @@ chmod 644 /var/local/www/nopi_version 2>/dev/null || true
 
 # System helper scripts and assets shipped in the repo (referenced by worker
 # as /usr/share/moode-player/... and others). Copy the static usr/ tree.
-rsync -a "$REPO_DIR/usr/share/" /usr/share/ 2>/dev/null || true
+rsync -a --exclude='/camilladsp/configs/' --exclude='/camilladsp/coeffs/' \
+	"$REPO_DIR/usr/share/" /usr/share/ 2>/dev/null || true
+
+# CamillaDSP sample configs/coeffs are conffiles in moode-player's .deb: a
+# sample the user deleted stays deleted across upgrades. Same here, via a list
+# of what was already shipped: only never-shipped files are copied, nothing is
+# overwritten. The first run on an existing player only records the list.
+CDSP_SHIPPED=/var/lib/moode-nopi/cdsp-shipped.list
+_cdsp_seed=0
+[ -f "$CDSP_SHIPPED" ] || [ ! -d /usr/share/camilladsp/configs ] || _cdsp_seed=1
+mkdir -p "${CDSP_SHIPPED%/*}"
+for _sub in configs coeffs; do
+	install -d /usr/share/camilladsp/$_sub
+	for _src in "$REPO_DIR/usr/share/camilladsp/$_sub"/*; do
+		[ -f "$_src" ] || continue
+		_rel="$_sub/${_src##*/}"
+		grep -qxF "$_rel" "$CDSP_SHIPPED" 2>/dev/null && continue
+		if [ $_cdsp_seed -eq 0 ] && [ ! -e "/usr/share/camilladsp/$_rel" ]; then
+			cp -p "$_src" "/usr/share/camilladsp/$_rel"
+		fi
+		printf '%s\n' "$_rel" >> "$CDSP_SHIPPED"
+	done
+done
 
 #----------------------------------------------------------------------------#
 # Phase 3 - nginx + php configuration
