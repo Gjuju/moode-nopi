@@ -1205,8 +1205,9 @@ fi
 # stock Debian: on the Pi they are moOde builds, here a hold would only block
 # their security updates.
 log "Phase 1l: package holds (moode-apt-mark)"
-APTMARK_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/2e094dcf34094040e92374aac2a3600ee7835afb/packages/moode-player"
-NOPI_STOCK_PKGS=(bluez-alsa-utils libasound2-plugin-bluez mediainfo minidlna)
+APTMARK_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/b522274b85f62bd7aa57f71fc6c0c11bf9f3b738/packages/moode-player"
+NOPI_STOCK_PKGS=(bluez-alsa-utils libasound2-plugin-bluez mediainfo minidlna
+	chromium chromium-common chromium-l10n chromium-sandbox rpi-chromium-mods)
 APTMARK_TMP="$(mktemp -d)"
 if wget -q -O "$APTMARK_TMP/moode-apt-mark" "$APTMARK_PKGBUILD_URL/moode-apt-mark" \
 	&& wget -q -O "$APTMARK_TMP/moode-apt-mark.conf" "$APTMARK_PKGBUILD_URL/moode-apt-mark.conf"; then
