@@ -65,6 +65,16 @@ UPGRADE=0
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_DIR="$REPO_DIR/build/dist"
+DIST_PREV_LIST="$REPO_DIR/build/dist-prev.list"
+# The build/dist trees Phase 2 rsyncs, as paths relative to the target root
+dist_files() {
+	local _t
+	for _t in var/www usr/local/bin var/local/www; do
+		if [ -d "$DIST_DIR/$_t" ]; then
+			(cd "$DIST_DIR" && find "$_t" -type f -o -type l)
+		fi
+	done
+}
 SQLDB="/var/local/www/db/moode-sqlite3.db"
 SQLDB_SCHEMA="$REPO_DIR/var/local/www/db/moode-sqlite3.db.sql"
 
@@ -209,6 +219,17 @@ if [ ! -d "$DIST_DIR/var/www" ] || [ "$UPDATE" = 1 ]; then
 	. "$NVM_DIR/nvm.sh"
 	nvm install "$NODE_VER" >/dev/null 2>&1 && nvm use "$NODE_VER" >/dev/null 2>&1 \
 		|| die "Phase 0b: Node $NODE_VER install failed"
+	# gulp never deletes: a file dropped from the source would stay in build/
+	# (develop/ and cache/ feed dist/) and Phase 2 would redeploy it forever.
+	# Rebuild from an empty build/ and keep the previous file list (merged, should
+	# an earlier run have died before Phase 2) so Phase 2 removes what this build
+	# no longer ships.
+	if [ -d "$DIST_DIR/var/www" ]; then
+		{ if [ -f "$DIST_PREV_LIST" ]; then cat "$DIST_PREV_LIST"; fi; dist_files; } \
+			| sort -u > "$DIST_PREV_LIST.tmp"
+		mv "$DIST_PREV_LIST.tmp" "$DIST_PREV_LIST"
+	fi
+	rm -rf "$DIST_DIR" "$REPO_DIR/build/develop" "$REPO_DIR/build/cache"
 	log "Phase 0b: Node $(node -v) - npm ci + gulp build + deploy (this takes a few minutes)"
 	# `gulp deploy` only COPIES bundles from app.dest, `gulp build` is what makes
 	# them: deploy alone on a fresh clone ships an unstyled WebUI. Build THEN deploy.
@@ -1258,6 +1279,16 @@ rsync -a "$DIST_DIR/var/www/"        /var/www/
 rsync -a "$DIST_DIR/usr/local/bin/"  /usr/local/bin/
 rsync -a "$DIST_DIR/var/local/www/"  /var/local/www/
 chmod +x /usr/local/bin/moodeutl /var/www/daemon/worker.php 2>/dev/null || true
+
+# What the previous build deployed and this one no longer ships (Phase 0b list).
+# Only files we deployed ourselves: runtime files are never listed.
+if [ -f "$DIST_PREV_LIST" ]; then
+	dist_files | sort -u > "$DIST_PREV_LIST.new"
+	comm -23 "$DIST_PREV_LIST" "$DIST_PREV_LIST.new" | while IFS= read -r _f; do
+		if rm -f "/$_f"; then log "Phase 2: removed /$_f, no longer shipped"; fi
+	done
+	rm -f "$DIST_PREV_LIST" "$DIST_PREV_LIST.new"
+fi
 
 # Stamp the running moode-nopi version for the WebUI (Configure > System),
 # derived offline from git metadata at deploy time. Not a checkout -> drop any
