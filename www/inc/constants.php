@@ -61,6 +61,8 @@ const BTMETA_CACHE_FILE = '/var/local/www/btmeta.json';
 // Squeezelite metadata and source volume state, written by source_ctl.py watch
 const SLMETA_CACHE_FILE = '/var/local/www/slmeta.json';
 const RENDVOL_CACHE_FILE = '/var/local/www/rendvol.json';
+// Commands to the source, run by source_ctl.py watch
+const SOURCE_CTL_SOCKET = '/run/source_ctl.sock';
 // Spotify Soloist
 const SOLOIST_BIN = '/usr/local/bin/soloist';
 const SOLOIST_KEY_FILE = '/var/local/www/soloist.key';
