@@ -31,7 +31,8 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 
 # Renderer/feature groups, default ON to match the moOde image (0 = leaner).
 #
-# AirPlay and Spotify have no flag on purpose: on-demand, built from
+# AirPlay has no flag: integrated in moOde, always built (Phase 1k2). Spotify,
+# Qobuz and Soloist have no flag on purpose: on-demand, built from
 # moode-player/pkgbuild when enabled in the UI (Phase 5c mirrors the plugin
 # zips). Never install the distro shairport-sync as a shortcut -
 # isAirPlayInstalled() requires a moode-tagged version (`dpkg-query | grep
@@ -1113,7 +1114,7 @@ fi
 # moOde's AirPlay metadata chain is `cat /tmp/shairport-sync-metadata |
 # shairport-sync-metadata-reader | aplmeta.py` (www/daemon/aplmeta-reader.sh).
 # The middle link is a moOde-built package only the Pi IMAGE installs - the
-# AirPlay plugin zip builds shairport-sync and nqptp, nothing else - so off-Pi it
+# former AirPlay plugin zip built shairport-sync and nqptp, nothing else - so off-Pi it
 # is simply absent, and that is fatal rather than cosmetic: the chain dies on the
 # first metadata byte, the FIFO loses its only reader, and shairport-sync
 # segfaults ~2s later. AirPlay then connects, plays nothing and drops, with the
@@ -1194,6 +1195,84 @@ if ! dpkg_ver_is shairport-sync-metadata-reader "$SSMR_TARGET_VER"; then
 			"and drop (see $REPO_DIR/build-ssmr.log)"
 	fi
 	rm -rf "$SSMR_BLD"
+fi
+
+#----------------------------------------------------------------------------#
+# Phase 1k2 - shairport-sync + nqptp (AirPlay)
+#----------------------------------------------------------------------------#
+# AirPlay is integrated since moOde 10.3.8: moode-player depends on shairport-sync
+# and Configure > Renderers has no Install button any more. moOde's 5.6.2-3moode1 is
+# Debian's sid source rebuilt for Trixie with three debian/ changes, published for
+# arm64 only, so rebuild it the same way. nqptp replays moOde's pkgbuild recipe.
+# A box that already has a newer moode build (the former plugin's 5.6.3-1moode1)
+# keeps it. Both units stay disabled: the worker starts them with AirPlay.
+SPS_MOODE_VER="5.6.2-3moode1"
+SPS_DSC="shairport-sync_5.6.2-3.dsc"
+SPS_DSC_URLS="https://deb.debian.org/debian/pool/main/s/shairport-sync/$SPS_DSC
+https://snapshot.debian.org/archive/debian/20261109T145047Z/pool/main/s/shairport-sync/$SPS_DSC"
+NQPTP_MOODE_VER="1.2.9-1moode1"
+NQPTP_GIT_TAG="1.2.9"
+NQPTP_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/ae25d67a873855ee5b5b52c8a160fe989ab5094d/packages/nqptp"
+# moode_ver_ok <pkg> <ver>: a moode build at <ver> or newer is installed
+moode_ver_ok() {
+	local v; v="$(dpkg-query -W -f='${Version}' "$1" 2>/dev/null)"
+	[[ $v == *moode* ]] && dpkg --compare-versions "$v" ge "$2"
+}
+if ! moode_ver_ok nqptp "$NQPTP_MOODE_VER"; then
+	log "Phase 1k2: nqptp $NQPTP_MOODE_VER"
+	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot dh-make debhelper git patch
+	NQPTP_BLD="$(mktemp -d)"
+	if ( cd "$NQPTP_BLD" \
+			&& git clone -q --depth 1 -b "$NQPTP_GIT_TAG" https://github.com/mikebrady/nqptp.git "nqptp-$NQPTP_GIT_TAG" \
+			&& for f in nqptp.service debian.control.patch skip_install_exe_hook.patch; do
+				wget -q -O "$f" "$NQPTP_PKGBUILD_URL/$f" || exit 1; done \
+			&& cd "nqptp-$NQPTP_GIT_TAG" \
+			&& git archive --format=tar.gz --output "../nqptp_$NQPTP_GIT_TAG.tar.gz" "$NQPTP_GIT_TAG" \
+			&& DEBFULLNAME="moOde" DEBEMAIL="moode@moodeaudio.org" \
+				dh_make -s -p "nqptp_$NQPTP_GIT_TAG" -f "../nqptp_$NQPTP_GIT_TAG.tar.gz" -y \
+			&& cp ../nqptp.service debian/ \
+			&& sed 's/Maintainer: .*/Maintainer: moOde <moode@moodeaudio.org>/' ../debian.control.patch | patch -p1 \
+			&& patch -p1 < ../skip_install_exe_hook.patch \
+			&& EDITOR=/bin/true dpkg-source --commit . skip_install_exe_hook.patch \
+			&& sed -i "s/^nqptp (.*)/nqptp ($NQPTP_MOODE_VER)/" debian/changelog \
+			&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
+			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-nqptp.log" 2>&1 \
+		&& NQPTP_DEB="$(ls "$NQPTP_BLD"/nqptp_${NQPTP_MOODE_VER}_*.deb 2>/dev/null | head -1)" \
+		&& [ -n "$NQPTP_DEB" ] \
+		&& apt-get install -y "$NQPTP_DEB" >> "$REPO_DIR/build-nqptp.log" 2>&1; then
+		systemctl disable --now nqptp >/dev/null 2>&1 || true
+		log "Built nqptp $NQPTP_MOODE_VER"
+	else
+		warn "nqptp build failed (AirPlay 2 unavailable; see $REPO_DIR/build-nqptp.log)"
+	fi
+	rm -rf "$NQPTP_BLD"
+fi
+if ! moode_ver_ok shairport-sync "$SPS_MOODE_VER"; then
+	log "Phase 1k2: shairport-sync $SPS_MOODE_VER"
+	apt-mark unhold shairport-sync >/dev/null 2>&1 || true
+	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot
+	SPS_BLD="$(mktemp -d)"
+	if ( cd "$SPS_BLD" \
+			&& for u in $SPS_DSC_URLS; do dget -qd -u "$u" && break; done \
+			&& dpkg-source -x "$SPS_DSC" \
+			&& cd shairport-sync-5.6.2 \
+			&& sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
+			&& sed -i -E 's/--with-(libdaemon|pulseaudio|pipewire|convolution)\b/--without-\1/' debian/rules \
+			&& grep -q 'debhelper-compat (= 13)' debian/control \
+			&& ! grep -Eq -- '--with-(libdaemon|pulseaudio|pipewire|convolution)\b' debian/rules \
+			&& DEBEMAIL="moode@moodeaudio.org" DEBFULLNAME="moOde" \
+				dch -b -v "$SPS_MOODE_VER" -D unstable "Build for moOde." \
+			&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
+			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-shairport-sync.log" 2>&1 \
+		&& SPS_DEB="$(ls "$SPS_BLD"/shairport-sync_${SPS_MOODE_VER}_*.deb 2>/dev/null | head -1)" \
+		&& [ -n "$SPS_DEB" ] \
+		&& apt-get install -y -o Dpkg::Options::=--force-confold "$SPS_DEB" >> "$REPO_DIR/build-shairport-sync.log" 2>&1; then
+		systemctl disable --now shairport-sync >/dev/null 2>&1 || true
+		log "Built shairport-sync $SPS_MOODE_VER"
+	else
+		warn "shairport-sync build failed (AirPlay unavailable; see $REPO_DIR/build-shairport-sync.log)"
+	fi
+	rm -rf "$SPS_BLD"
 fi
 
 #----------------------------------------------------------------------------#
@@ -2233,12 +2312,12 @@ chown -R mpd:audio /var/lib/mpd/playlists
 chmod -R 0777 /var/lib/mpd/playlists
 
 #----------------------------------------------------------------------------#
-# Phase 5c - On-demand renderer plugins (AirPlay / Spotify / Qobuz) for non-arm64
+# Phase 5c - On-demand renderer plugins (Spotify / Qobuz / Soloist) for non-arm64
 #----------------------------------------------------------------------------#
-# AirPlay, Spotify and Qobuz stay on-demand like moOde: a worker job runs
+# Spotify, Qobuz and Soloist stay on-demand like moOde: a worker job runs
 # plugin-updater.sh, which wgets $res_plugin_upd_url/<component>/<plugin>/
 # update-<plugin>.zip and runs its update/install.sh, which BUILDS a moode-tagged
-# .deb natively (what isAirPlayInstalled() requires: `dpkg-query | grep moode`).
+# .deb natively (what the is*Installed() checks require: `dpkg-query | grep moode`).
 # A plugin absent from the mirror does not 404: nginx falls back to coverart.php
 # and answers a JPEG with 200, so wget "succeeds" and the install fails later.
 # Two things break off the Pi: it installs a hardcoded `<pkg>_<ver>_arm64.deb`,
@@ -2257,7 +2336,7 @@ chmod -R 0777 /var/lib/mpd/playlists
 
 PKG_ARCH="$(dpkg --print-architecture)"
 if [ "$PKG_ARCH" != arm64 ]; then
-	log "Phase 5c: on-demand renderer plugins (AirPlay/Spotify/Qobuz/Soloist) x86 mirror"
+	log "Phase 5c: on-demand renderer plugins (Spotify/Qobuz/Soloist) x86 mirror"
 	PLUG_BASE="https://raw.githubusercontent.com/moode-player/plugins/main"
 	PLUG_DST="/var/www/plugins-x86"
 	PLUG_TMP="$(mktemp -d)"
@@ -2266,10 +2345,10 @@ if [ "$PKG_ARCH" != arm64 ]; then
 	# display is installed: it is platform-independent (PNG/config only, so the seds
 	# below no-op), but mirroring it locally stops Configure > Peripherals "Install
 	# moOde meters" hanging - the updater wgets the mirror with no timeout.
-	PLUG_ENTRIES="renderer/v5-shairport-sync renderer/v8-librespot renderer/v2-pibuz renderer/v1-soloist"
+	PLUG_ENTRIES="renderer/v8-librespot renderer/v2-pibuz renderer/v1-soloist"
 	[ "$INSTALL_LOCALDISPLAY" = 1 ] && PLUG_ENTRIES="$PLUG_ENTRIES peppydisplay/v5-moode-meters"
 	for entry in $PLUG_ENTRIES; do
-		plugin="${entry##*/}"                       # e.g. v5-shairport-sync
+		plugin="${entry##*/}"                       # e.g. v8-librespot
 		mkdir -p "$PLUG_DST/$entry"
 		plug_zip="$PLUG_DST/$entry/update-$plugin.zip"
 		# Keep the "which upstream zip is this mirror made from" stamp out of the
@@ -2324,11 +2403,11 @@ if [ "$PKG_ARCH" != arm64 ]; then
 	fi
 fi
 
-# The AirPlay plugin's install.sh runs `sysutil.sh upd-shairport-sync-conf` once, at
-# install time, to uncomment moOde's defaults in /etc/shairport-sync.conf. Upstream
-# adds new defaults there over time (r1033 added ignore_volume_control) and pushes
-# them to existing Pi installs from the moode-player postinstall, which nopi never
-# runs - so a box that installed the plugin earlier keeps a commented-out line, and
+# The moode-player postinstall uncomments moOde's defaults in /etc/shairport-sync.conf
+# (the same seds as `sysutil.sh upd-shairport-sync-conf`, which the former plugin ran
+# once). Upstream adds new defaults there over time (r1033 added ignore_volume_control)
+# and pushes them to existing Pi installs from that postinstall, which nopi never
+# runs - so without this a box keeps a commented-out line, and
 # apl-config.php's `sed -i 's/^KEY = .*;/.../'` then matches nothing: the UI setting
 # saves to the DB and silently does not reach shairport-sync. Re-run the function on
 # every install: every sed in it requires a leading `//` before the key, so it only
