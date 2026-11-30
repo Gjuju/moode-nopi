@@ -891,16 +891,17 @@ fi
 # The `type meter` s16 scope - what libpeppyalsa (Phase 1g) taps - returns -EINVAL
 # for every format it cannot convert to S16 (DSD, 3-byte packed, float), yet any
 # other scope still reaches the buffer it then never allocated and assert()s on
-# it: the application dies (MPD SIGABRTs mid-track on native DSD). Two patches:
-# read silence instead of aborting, and recover a DSD level by bit density.
+# it: the application dies (MPD SIGABRTs mid-track on native DSD). Three patches:
+# read silence instead of aborting, recover a DSD level by bit density, and the
+# two fixes the alsa-lib maintainer added on top when merging (95207e71, 7647c08e).
 #
 # Mirrors moOde's recipe (pkgbuild packages/alsa-lib/build.sh, PRs #24+#25): same
-# patches, marker greps, `moode1` suffix and hold. Built the way that recipe
+# patches, marker greps, `moodeN` suffix and hold. Built the way that recipe
 # settled on - upstream release tag from git plus the distro's own debian/ as a
 # plain tarball. NOT a .dsc: fetching one by URL inherits that pool's signing
 # key, which is what broke #24.
 #
-# Upstream as alsa-project/alsa-lib #516 and #517, but a merge is only step one of
+# Merged upstream as alsa-project/alsa-lib #516 and #517, but a merge is only step one of
 # four (release, Debian packaging, base OS pickup) and Trixie keeps 1.2.14 for
 # life. Drop this phase when a base OS ships a fixed alsa-lib. Any rework of
 # #516/#517 must be replayed into BOTH the pkgbuild recipe and the patches here.
@@ -910,7 +911,7 @@ log "Phase 1j: alsa-lib with the PCM meter scope patches"
 # Bumped BY HAND when the patch files change (as moOde does). Together with the
 # distro's own version this is the whole rebuild trigger: an --update on an
 # unchanged Debian rebuilds nothing.
-ALSA_MOODE_REV="moode1"
+ALSA_MOODE_REV="moode2"
 ALSA_PATCH_TESTED="1.2.16.1"
 ALSA_GIT="https://github.com/alsa-project/alsa-lib.git"
 
@@ -1027,11 +1028,14 @@ else
 			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_no_abort.patch \
 			&& patch -p1 < "$REPO_DIR/patches/alsa_lib_scope_dsd_levels.patch" \
 			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_dsd_levels.patch \
+			&& patch -p1 < "$REPO_DIR/patches/alsa_lib_scope_followups.patch" \
+			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_followups.patch \
 			&& grep -q 's16->silent' src/pcm/pcm_meter.c \
 			&& grep -q 'dsd_frame_bits' src/pcm/pcm_meter.c \
+			&& grep -q 's16->dsd_shift = 0' src/pcm/pcm_meter.c \
 			&& DEBFULLNAME='moode-nopi' DEBEMAIL='moode-nopi@localhost' \
 				dch -b --newversion "$ALSA_TARGET_VER" \
-				'Added PCM meter scope patches: no abort on unconvertible formats, DSD levels' \
+				'Added PCM meter scope patches: no abort on unconvertible formats, DSD levels, upstream follow-up fixes' \
 			&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
 			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-alsa-lib.log" 2>&1; then
 		# Replace only what this host already runs: libasound2t64, libasound2-data,
@@ -1074,7 +1078,7 @@ else
 			apt-mark hold "${_alsa_pkgs[@]}" >/dev/null 2>&1 || true
 			# Trace WHAT was built, WHEN and FROM WHICH patches: the rebuild guard is
 			# the package version alone, so nothing else on the box records which
-			# revision of the two patches the installed library carries.
+			# revision of the patches the installed library carries.
 			mkdir -p "$NOPI_BUILT_DIR"
 			{
 				printf 'version:  %s\n' "$ALSA_TARGET_VER"
