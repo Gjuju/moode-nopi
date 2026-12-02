@@ -734,6 +734,11 @@ function stopOrphanedCamillaDSP() {
 	sysCmd('pkill -P 1 -x camilladsp');
 }
 
+// True if Soloist's PipeWire output is in error (a failed open)
+function isSoloistOutputInError() {
+	return sysCmd('env XDG_RUNTIME_DIR=' . SOLOIST_RUNTIME_DIR . ' pw-cli info moode_audioout 2> /dev/null | grep -c \'state: "error"\'')[0] != '0';
+}
+
 // True if a playback substream of the card is open
 function isPlaybackDeviceOpen($cardNum) {
 	foreach (glob('/proc/asound/card' . $cardNum . '/pcm*p/sub*/status') as $status) {

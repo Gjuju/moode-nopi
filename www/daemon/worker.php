@@ -2193,6 +2193,11 @@ function stopOtherRenderers($newFlag) {
 	if (isset($sourceCtl[$newFlag]) && !isPlaybackDeviceOpen($_SESSION['cardnum'])) {
 		$state = json_decode(sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' get')[0], true);
 		if (isset($state['state']) && $state['state'] == 'play') {
+			// NOTE: Soloist's PipeWire output stays in error for a while after the failed open, a restart meanwhile is lost
+			for ($i = 0; $i < 30 && $newFlag == 'solactive' && isSoloistOutputInError(); $i++) {
+				usleep(100000);
+			}
+			workerLog('worker: DEBUG waited ' . ($i ?? 0) . ' x 100 ms for the Soloist output');
 			workerLog('worker: ' . $newFlag . ' output not open, restarting its stream');
 			sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' pause');
 			sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' play');
