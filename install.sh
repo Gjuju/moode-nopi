@@ -1338,6 +1338,10 @@ rsync -a "$DIST_DIR/var/www/"        /var/www/
 rsync -a "$DIST_DIR/usr/local/bin/"  /usr/local/bin/
 rsync -a "$DIST_DIR/var/local/www/"  /var/local/www/
 chmod +x /usr/local/bin/moodeutl /var/www/daemon/worker.php 2>/dev/null || true
+# CamillaDSP launcher named by cpath in camilladsp.conf; build/dist only carries moodeutl
+if [ -f "$REPO_DIR/usr/local/bin/camilladsp-launch" ]; then
+	install -m 755 "$REPO_DIR/usr/local/bin/camilladsp-launch" /usr/local/bin/camilladsp-launch
+fi
 
 # Stamp the running moode-nopi version for the WebUI (Configure > System),
 # derived offline from git metadata at deploy time. Not a checkout -> drop any
