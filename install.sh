@@ -1334,7 +1334,7 @@ fi
 log "Phase 2: deploying application files"
 
 # Web root, moodeutl CLI and the var/local/www payload (db schema, imagesw...)
-rsync -a "$DIST_DIR/var/www/"        /var/www/
+rsync -a --checksum "$DIST_DIR/var/www/" /var/www/
 rsync -a "$DIST_DIR/usr/local/bin/"  /usr/local/bin/
 rsync -a "$DIST_DIR/var/local/www/"  /var/local/www/
 chmod +x /usr/local/bin/moodeutl /var/www/daemon/worker.php 2>/dev/null || true
