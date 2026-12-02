@@ -1052,8 +1052,12 @@ function updateInpsrcMeta(cmd, data) {
 		}
     }
 
-    $('#inpsrc-cover').html('<img class="inpsrc-metadata-cover" ' + 'src="' + coverURL + '">');
-    $('#inpsrc-backdrop').html('<img class="ss-backdrop" ' + 'src="' + coverURL + '">');
+    // Same cover: keep the images, replacing them reloads them and they blink
+    if ($('#inpsrc-cover img').length == 0 || $('#inpsrc-cover').attr('data-cover-url') != coverURL) {
+        $('#inpsrc-cover').attr('data-cover-url', coverURL);
+        $('#inpsrc-cover').html('<img class="inpsrc-metadata-cover" ' + 'src="' + coverURL + '">');
+        $('#inpsrc-backdrop').html('<img class="ss-backdrop" ' + 'src="' + coverURL + '">');
+    }
     $('#inpsrc-backdrop').css('filter', 'blur(' + SESSION.json['cover_blur'] + ')');
     $('#inpsrc-backdrop').css('transform', 'scale(' + SESSION.json['cover_scale'] + ')');
     $('#inpsrc-style').css('display', 'block');
