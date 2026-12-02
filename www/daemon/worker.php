@@ -2186,6 +2186,10 @@ function stopOtherRenderers($newFlag) {
 	// The newcomer may have opened the audio device while the previous source (MPD or a stopped renderer) still held it:
 	// its output then failed and is not retried. Restart its stream when it plays but the device is not open
 	$sourceCtl = array('aplactive' => 'airplay', 'qbzactive' => 'qobuz', 'solactive' => 'soloist', 'btactive' => 'bluetooth');
+	// DEBUG (test branch only): why the stream restart runs or not
+	$dbgOpen = isPlaybackDeviceOpen($_SESSION['cardnum']);
+	$dbgState = isset($sourceCtl[$newFlag]) ? sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' get')[0] : 'n/a';
+	workerLog('worker: DEBUG ' . $newFlag . ' connected, device ' . ($dbgOpen ? 'open' : 'closed') . ', source_ctl ' . $dbgState);
 	if (isset($sourceCtl[$newFlag]) && !isPlaybackDeviceOpen($_SESSION['cardnum'])) {
 		$state = json_decode(sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' get')[0], true);
 		if (isset($state['state']) && $state['state'] == 'play') {
