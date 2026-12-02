@@ -506,11 +506,11 @@ function startSoloist() {
 		' XDG_CONFIG_HOME=' . SOLOIST_RUNTIME_DIR . '/config' .
 		' XDG_STATE_HOME=' . SOLOIST_RUNTIME_DIR . '/state ';
 
-	cfgSoloist();
-
 	// Start PipeWire, then WirePlumber once PipeWire listens (up to 2 secs)
-	// NOTE: Both are kept running across a handover, see stopSoloist()
+	// NOTE: Both are kept running across a handover, see stopSoloist(). Their config is only recreated when they start
+	// since it shares the runtime dir with PipeWire's sockets
 	if (empty(sysCmd('pgrep -u root -x pipewire'))) {
+		cfgSoloist();
 		sysCmd($env . 'pipewire > /dev/null 2>&1 &');
 		$pwUp = false;
 		for ($i = 0; $i < 20; $i++) {
