@@ -2193,13 +2193,16 @@ function stopOtherRenderers($newFlag) {
 	if (isset($sourceCtl[$newFlag]) && !isPlaybackDeviceOpen($_SESSION['cardnum'])) {
 		$state = json_decode(sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' get')[0], true);
 		if (isset($state['state']) && $state['state'] == 'play') {
-			// NOTE: Soloist's PipeWire output stays in error for a while after the failed open, a restart meanwhile is lost
-			for ($i = 0; $i < 30 && $newFlag == 'solactive' && isSoloistOutputInError(); $i++) {
-				usleep(100000);
-			}
-			workerLog('worker: DEBUG waited ' . ($i ?? 0) . ' x 100 ms for the Soloist output');
 			workerLog('worker: ' . $newFlag . ' output not open, restarting its stream');
 			sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' pause');
+			// NOTE: Soloist's PipeWire output only reopens the device from its suspended state: it stays in error after
+			// the failed open, or running on a CamillaDSP that exited. Wait for it to suspend once paused (up to 3 secs)
+			if ($newFlag == 'solactive') {
+				for ($i = 0; $i < 30 && getSoloistOutputState() != 'suspended'; $i++) {
+					usleep(100000);
+				}
+				workerLog('worker: DEBUG waited ' . $i . ' x 100 ms for the Soloist output to suspend');
+			}
 			sysCmd('/var/www/util/source_ctl.py ' . $sourceCtl[$newFlag] . ' play');
 		}
 	}
