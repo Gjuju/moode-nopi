@@ -9,7 +9,7 @@
 # upstream order. Each step runs once per DB and is recorded in nopi_postinstall;
 # a fresh DB records them all unrun (the schema is already current).
 #
-# Upstream reviewed up to: pkgbuild 8adf95a (2026-11-29)
+# Upstream reviewed up to: pkgbuild 4f4184d (2026-12-01)
 # Ported from r1035 on; earlier blocks are covered by install.sh's schema
 # migration (Phase 4).
 #
@@ -36,6 +36,7 @@ NOPI_PI_STEPS=(
 	r1038-spotify-removed
 	r1038-source-ctl-rename
 	r1038-spotify-svc-off
+	r1038-radio-orphans
 )
 
 # Upstream import_stations(), update mode
@@ -174,6 +175,22 @@ pi_r1038_source_ctl_rename() {
 pi_r1038_spotify_svc_off() {
 	sqlite3 "$SQLDB" "UPDATE cfg_system SET value = '0' WHERE param = 'spotifysvc'"
 	killall -q -s9 librespot || true
+}
+
+# Radio logos and pls files orphaned by the @fdealexa station updates: the
+# rsync deploy never deletes and the station import only merges. Exact names, not
+# upstream's prefix globs: "Venice Classic Radio Italia*" would also remove the
+# new "- Auditorium" / "- Classica" files the import just wrote. The logo
+# directory is radio-logos (upstream's postinstall says radio/logos, which does
+# not exist). -f keeps the step idempotent.
+pi_r1038_radio_orphans() {
+	local _n
+	for _n in 'Jazz de Ville - Chill' 'Jazz de Ville - Dance' 'Jazz de Ville - Groove' 'Jazz de Ville - Jazz' \
+		'Radio Paradise - Main Mix' 'Radio Paradise - World' 'Venice Classic Radio Italia'; do
+		rm -f -- "/var/local/www/imagesw/radio-logos/$_n".* \
+			"/var/local/www/imagesw/radio-logos/thumbs/$_n".* "/var/local/www/imagesw/radio-logos/thumbs/${_n}_sm".* \
+			"/var/lib/mpd/music/RADIO/$_n".pls
+	done
 }
 
 #------------------------------------------------------------------------------#
