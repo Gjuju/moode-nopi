@@ -2452,8 +2452,10 @@ EOF
 	# x86 ~/.xinitrc: the Pi xinitrc.default probes the screen with kmsprint and
 	# /boot/firmware/config.txt, so deploy an xrandr equivalent. The --app / --kiosk
 	# lines and the WebUI/Peppy branch mirror the Pi script so the worker's runtime
-	# sed edits still apply. Built as a candidate first: the armhf post-patch below
-	# must be applied before comparing with what is already on the box.
+	# sed edits still apply. Those seds are unanchored: no comment in the heredoc may
+	# contain "--app", "--kiosk", "xset s" or "xset dpms". Built as a candidate first:
+	# the armhf post-patch and the worker-managed values below must be applied before
+	# comparing with what is already on the box.
 	XINITRC="/home/$PLAYER_USER/.xinitrc"
 	XINITRC_NEW="$(mktemp)"
 	cat > "$XINITRC_NEW" <<'EOF'
@@ -2497,7 +2499,7 @@ fi
 
 if [ "$WEBUI_SHOW" = "1" ]; then
 	$(/var/www/util/sysutil.sh clearbrcache)
-	# The worker appends kiosk=1 to the --app URL (moOde r1037), which is how the
+	# The worker appends kiosk=1 to the app URL (moOde r1037), which is how the
 	# web app detects the local-display kiosk, as on the Pi.
 	exec chromium \
 	--app="http://localhost/" \
@@ -2531,10 +2533,28 @@ EOF
 			;;
 	esac
 
+	# Carry over the lines the worker rewrites from the WebUI settings (kiosk URL,
+	# disable GPU, screen blank), so they never differ from the template.
+	if [ -f "$XINITRC" ]; then
+		awk 'NR == FNR {
+				if ($0 ~ /^[[:space:]]*--app=/) app = $0
+				else if ($0 ~ /^[[:space:]]*--kiosk/) kiosk = $0
+				else if ($0 ~ /^xset s /) ssav = $0
+				else if ($0 ~ /^xset dpms /) dpms = $0
+				next
+			}
+			/^[[:space:]]*--app=/ && app != "" { print app; next }
+			/^[[:space:]]*--kiosk/ && kiosk != "" { print kiosk; next }
+			/^xset s / && ssav != "" { print ssav; next }
+			/^xset dpms / && dpms != "" { print dpms; next }
+			{ print }' "$XINITRC" "$XINITRC_NEW" > "$XINITRC_NEW.carry" &&
+			mv "$XINITRC_NEW.carry" "$XINITRC_NEW"
+	fi
+
 	# GENERATED, and must keep tracking the template above: a stale copy does not
 	# fail visibly, it kills the touch screen quietly (the xset/DPMS note at the top
-	# of the heredoc). Always converge, never silently. Differing is the nominal case
-	# whenever the template changed, hence log and not warn.
+	# of the heredoc). Always converge, never silently. Differing now means the
+	# template changed or the file was edited by hand, hence log and not warn.
 	if [ -f "$XINITRC" ] && ! cmp -s "$XINITRC" "$XINITRC_NEW"; then
 		XINITRC_BAK="$XINITRC.bak-$(date +%Y%m%d-%H%M%S)"
 		cp -a "$XINITRC" "$XINITRC_BAK"
