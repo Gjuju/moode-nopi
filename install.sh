@@ -2008,7 +2008,7 @@ if [ -f "$SQLDB" ] && [ "$RESET_DB" -ne 1 ]; then
 		_mig_total=0
 		_realigned=0
 		for _t in cfg_system cfg_mpd cfg_airplay cfg_spotify cfg_sl \
-			cfg_upnp cfg_multiroom cfg_qobuz; do
+			cfg_upnp cfg_multiroom cfg_qobuz cfg_soloist; do
 			# A table only one side has (cfg_deezer, dropped upstream in 10.3.4)
 			# makes the INSERT throw, and under pipefail that aborts the whole
 			# installer with stderr silenced. Skip what either side lacks.
