@@ -9,7 +9,7 @@
 # upstream order. Each step runs once per DB and is recorded in nopi_postinstall;
 # a fresh DB records them all unrun (the schema is already current).
 #
-# Upstream reviewed up to: pkgbuild 4f4184d (2026-12-01)
+# Upstream reviewed up to: pkgbuild 48c18bb (2026-12-02)
 # Ported from r1035 on; earlier blocks are covered by install.sh's schema
 # migration (Phase 4).
 #
@@ -178,11 +178,9 @@ pi_r1038_spotify_svc_off() {
 }
 
 # Radio logos and pls files orphaned by the @fdealexa station updates: the
-# rsync deploy never deletes and the station import only merges. Exact names, not
-# upstream's prefix globs: "Venice Classic Radio Italia*" would also remove the
-# new "- Auditorium" / "- Classica" files the import just wrote. The logo
-# directory is radio-logos (upstream's postinstall says radio/logos, which does
-# not exist). -f keeps the step idempotent.
+# rsync deploy never deletes and the station import only merges. Same files as
+# upstream's postinstall (pkgbuild 48c18bb, which fixed the radio-logos path and
+# the Venice globs after 4f4184d), listed by exact name; -f keeps it idempotent.
 pi_r1038_radio_orphans() {
 	local _n
 	for _n in 'Jazz de Ville - Chill' 'Jazz de Ville - Dance' 'Jazz de Ville - Groove' 'Jazz de Ville - Jazz' \
