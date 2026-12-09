@@ -177,7 +177,8 @@ pi_r1038_source_ctl_rename() {
 }
 
 # The watchdog restarts librespot whenever spotifysvc is 1, whatever the feature
-# bit: turn the service off too, until upstream's postinstall does
+# bit: turn the service off too. Upstream does it in the in-place updater
+# (moode-player/updates update10/install.sh), which never runs on nopi
 pi_r1038_spotify_svc_off() {
 	sqlite3 "$SQLDB" "UPDATE cfg_system SET value = '0' WHERE param = 'spotifysvc'"
 	killall -q -s9 librespot || true
