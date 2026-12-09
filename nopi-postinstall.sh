@@ -9,7 +9,7 @@
 # upstream order. Each step runs once per DB and is recorded in nopi_postinstall;
 # a fresh DB records them all unrun (the schema is already current).
 #
-# Upstream reviewed up to: pkgbuild 91ba0db (2026-12-04)
+# Upstream reviewed up to: pkgbuild 2975e34 (2026-12-08)
 # Ported from r1035 on; earlier blocks are covered by install.sh's schema
 # migration (Phase 4).
 #
@@ -145,6 +145,12 @@ pi_r1037_dashboard_cache() {
 # key are deployed by install.sh; the Soloist schema, feat_bitmask, cfg_plugin and
 # renderer_controls (RESERVED_145, schema id realign) are the Phase 4 realign;
 # pm = ondemand comes with www.sed.conf, which install.sh deploys on every run.
+# AirPlay is integrated (89793d1): upstream re-applies the moOde defaults to
+# /etc/shairport-sync.conf and reloads cfg_airplay when the conf has no service_type.
+# Not ported: install.sh (Phase 5c) re-runs `sysutil.sh upd-shairport-sync-conf` on
+# every run and keeps the conf with --force-confold, so conf and cfg_airplay stay in
+# step and a reload would only reset the user's AirPlay settings. nqptp is enabled by
+# the worker with AirPlay (Phase 1k2 leaves both units disabled).
 # hdmi_cec moves from the session to cfg_system on id 42, keeping the current setting.
 pi_r1038_hdmi_cec() {
 	local _value
