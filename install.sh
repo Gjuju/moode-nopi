@@ -1226,15 +1226,16 @@ fi
 # Phase 1k2 - shairport-sync + nqptp (AirPlay)
 #----------------------------------------------------------------------------#
 # AirPlay is integrated since moOde 10.3.8: moode-player depends on shairport-sync
-# and Configure > Renderers has no Install button any more. moOde's 5.6.2-3moode1 is
-# Debian's sid source rebuilt for Trixie with three debian/ changes, published for
-# arm64 only, so rebuild it the same way. nqptp replays moOde's pkgbuild recipe.
-# A box that already has a newer moode build (the former plugin's 5.6.3-1moode1)
-# keeps it. Both units stay disabled: the worker starts them with AirPlay.
-SPS_MOODE_VER="5.6.2-3moode1"
-SPS_DSC="shairport-sync_5.6.2-3.dsc"
+# and Configure > Renderers has no Install button any more. moOde's 5.6.3-1moode1 is
+# Debian's sid source rebuilt for Trixie with the two debian/ changes of pkgbuild
+# 2975e34 (debhelper-compat 13; no libdaemon/pulseaudio/pipewire/convolution),
+# published for arm64 only, so rebuild it the same way. nqptp replays moOde's
+# pkgbuild recipe. A box that already has this moode build or a newer one keeps it.
+# Both units stay disabled: the worker starts them with AirPlay.
+SPS_MOODE_VER="5.6.3-1moode1"
+SPS_DSC="shairport-sync_5.6.3-1.dsc"
 SPS_DSC_URLS="https://deb.debian.org/debian/pool/main/s/shairport-sync/$SPS_DSC
-https://snapshot.debian.org/archive/debian/20261109T145047Z/pool/main/s/shairport-sync/$SPS_DSC"
+https://snapshot.debian.org/archive/debian/20261125T023159Z/pool/main/s/shairport-sync/$SPS_DSC"
 NQPTP_MOODE_VER="1.2.9-1moode1"
 NQPTP_GIT_TAG="1.2.9"
 NQPTP_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/ae25d67a873855ee5b5b52c8a160fe989ab5094d/packages/nqptp"
@@ -1280,7 +1281,7 @@ if ! moode_ver_ok shairport-sync "$SPS_MOODE_VER"; then
 	if ( cd "$SPS_BLD" \
 			&& for u in $SPS_DSC_URLS; do dget -qd -u "$u" && break; done \
 			&& dpkg-source -x "$SPS_DSC" \
-			&& cd shairport-sync-5.6.2 \
+			&& cd "shairport-sync-${SPS_MOODE_VER%%-*}" \
 			&& sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
 			&& sed -i -E 's/--with-(libdaemon|pulseaudio|pipewire|convolution)\b/--without-\1/' debian/rules \
 			&& grep -q 'debhelper-compat (= 13)' debian/control \
