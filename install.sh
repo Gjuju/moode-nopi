@@ -1381,8 +1381,10 @@ fi
 
 # Stamp the running moode-nopi version for the WebUI (Configure > System),
 # derived offline from git metadata at deploy time. Not a checkout -> drop any
-# stale stamp so the UI line stays hidden.
-if NOPI_VER=$(cd "$REPO_DIR" && git describe --tags --always 2>/dev/null) && [ -n "$NOPI_VER" ]; then
+# stale stamp so the UI line stays hidden. Git runs as the clone owner: as root
+# without SUDO_UID (the WebUI updater) it refuses the clone (dubious ownership).
+if NOPI_VER=$(sudo -u "$(stat -c %U "$REPO_DIR")" git -C "$REPO_DIR" describe --tags --always 2>/dev/null) \
+		&& [ -n "$NOPI_VER" ]; then
 	printf '%s\n' "$NOPI_VER" > /var/local/www/nopi_version
 	log "Stamped moode-nopi version: $NOPI_VER"
 	# Clone location, for the WebUI updater (www/util/nopi-update.sh)
