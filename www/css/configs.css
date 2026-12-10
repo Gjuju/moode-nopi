@@ -114,8 +114,8 @@ a.clear-password:visited {color:var(--config-help-icon-color)!important;}
 .cdsp-file-table td {border-top:1px solid #333;vertical-align:middle;}
 .cdsp-file-table th {color:var(--config-help-color);font-weight:normal;}
 .cdsp-file-table form {margin:0;}
-.cdsp-file-actions {white-space:nowrap;text-align:right!important;}
-.cdsp-file-actions .btn {margin-left:.25em;}
+.cdsp-file-actions {white-space:nowrap;}
+.cdsp-file-actions .btn {margin-right:.25em;}
 .cdsp-file-desc,
 .cdsp-file-tag,
 .cdsp-file-info td {color:var(--config-help-color);}
