@@ -193,7 +193,7 @@ foreach ($cdsp->getAvailableConfigsRaw() as $configFile => $configName) {
 	$_pipeline_rows .= '<tr' . ($active ? ' class="cdsp-file-active"' : '') . '>' .
 		'<td>' . $name . ($active ? ' <span class="cdsp-file-tag">(active)</span>' : '') . '</td>' .
 		'<td class="cdsp-file-desc">' . $description . '</td>' .
-		'<td>' . ($valid ? "<span style='color: green'>&check;</span>" : "<span style='color: red'>&#10007;</span>") . '</td>' .
+		'<td class="cdsp-file-narrow">' . ($valid ? "<span style='color: green'>&check;</span>" : "<span style='color: red'>&#10007;</span>") . '</td>' .
 		'<td class="cdsp-file-actions"><form method="post" action="#pipelines">' .
 			'<input type="hidden" name="csrf_token" value="' . $_csrf_token . '">' .
 			'<input type="hidden" name="cdsp_config" value="' . htmlspecialchars($configFile, ENT_QUOTES) . '">' .
@@ -224,7 +224,7 @@ $_coeff_rows = '';
 foreach ($configs as $configFile => $configName) {
 	$name = htmlspecialchars($configFile, ENT_QUOTES);
 	$size = sprintf('%.1f kB', filesize($cdsp->getCoeffsLocation() . $configFile) / 1024.0);
-	$_coeff_rows .= '<tr><td>' . $name . '</td><td>' . $size . '</td>' .
+	$_coeff_rows .= '<tr><td>' . $name . '</td><td class="cdsp-file-narrow">' . $size . '</td>' .
 		'<td class="cdsp-file-actions"><form method="post" action="#conv-file">' .
 			'<input type="hidden" name="csrf_token" value="' . $_csrf_token . '">' .
 			'<input type="hidden" name="cdsp_coeffs" value="' . $name . '">' .
