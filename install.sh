@@ -3086,6 +3086,29 @@ if systemctl is-active --quiet localdisplay; then
 	log "Local display restarted to load the updated WebUI"
 fi
 
+# Local post-install hook: this box's own add-on installs, run after every
+# install or update (the WebUI updater included). Not tracked by git.
+LOCAL_HOOK="$REPO_DIR/local-postinstall.sh"
+if [ ! -e "$LOCAL_HOOK" ]; then
+	cat > "$LOCAL_HOOK" <<'EOF'
+#!/bin/bash
+#
+# Local post-install hook, run as root by install.sh at the end of every
+# install or update, the WebUI updater included. The working directory is
+# the moode-nopi clone. This file is ignored by git: it stays on this box.
+#
+# Example:
+# ../MoodePerso/lckey-rotary-encoder/install.sh
+EOF
+	chown "$(stat -c %U:%G "$REPO_DIR")" "$LOCAL_HOOK"
+	chmod 755 "$LOCAL_HOOK"
+	log "Created $LOCAL_HOOK (empty local post-install hook)"
+fi
+log "Running local post-install hook ($LOCAL_HOOK)"
+if ! ( cd "$REPO_DIR" && bash "$LOCAL_HOOK" ); then
+	warn "Local post-install hook failed: $LOCAL_HOOK (see the lines above)"
+fi
+
 IP="$(hostname -I | awk '{print $1}')"
 log "Done."
 echo
