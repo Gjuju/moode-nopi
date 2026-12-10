@@ -224,7 +224,14 @@ $_coeff_rows = '';
 foreach ($configs as $configFile => $configName) {
 	$name = htmlspecialchars($configFile, ENT_QUOTES);
 	$size = sprintf('%.1f kB', filesize($cdsp->getCoeffsLocation() . $configFile) / 1024.0);
-	$_coeff_rows .= '<tr><td>' . $name . '</td><td class="cdsp-file-narrow">' . $size . '</td>' .
+	$coeffInfoHtml = '';
+	if (isset($showCoeffInfo) && $showCoeffInfo == $configFile) {
+		foreach ($cdsp->coeffInfo($configFile) as $param => $value) {
+			$coeffInfoHtml .= '<tr><td>' . ucfirst($param) . '</td><td>' . htmlspecialchars($value, ENT_QUOTES) . '</td></tr>';
+		}
+		$coeffInfoHtml = '<table class="cdsp-help-table cdsp-file-info">' . $coeffInfoHtml . '</table>';
+	}
+	$_coeff_rows .= '<tr><td>' . $name . $coeffInfoHtml . '</td><td class="cdsp-file-narrow">' . $size . '</td>' .
 		'<td class="cdsp-file-actions"><form method="post" action="#conv-file">' .
 			'<input type="hidden" name="csrf_token" value="' . $_csrf_token . '">' .
 			'<input type="hidden" name="cdsp_coeffs" value="' . $name . '">' .
@@ -232,13 +239,6 @@ foreach ($configs as $configFile => $configName) {
 			'<button class="btn btn-small btn-primary" type="submit" name="export" value="1" title="Download" aria-label="Download"><i class="fa-solid fa-sharp fa-download"></i></button>' .
 			'<a data-toggle="modal" href="#remove-coeff" class="btn btn-small btn-primary cdsp-modal-btn" data-file="' . $name . '" title="Remove" aria-label="Remove"><i class="fa-solid fa-sharp fa-trash"></i></a>' .
 		'</form></td></tr>' . "\n";
-	if (isset($showCoeffInfo) && $showCoeffInfo == $configFile) {
-		$coeffInfoHtml = '';
-		foreach ($cdsp->coeffInfo($configFile) as $param => $value) {
-			$coeffInfoHtml .= '<tr><td>' . ucfirst($param) . '</td><td>' . htmlspecialchars($value, ENT_QUOTES) . '</td></tr>';
-		}
-		$_coeff_rows .= '<tr class="cdsp-file-info"><td colspan="3"><table class="cdsp-help-table">' . $coeffInfoHtml . '</table></td></tr>' . "\n";
-	}
 }
 if ($_SESSION['camilladsp_quickconv']) {
 	$quickConvConfig =$cdsp->stringToQuickConvolutionConfig($_SESSION['camilladsp_quickconv']);
