@@ -198,8 +198,8 @@ foreach ($cdsp->getAvailableConfigsRaw() as $configFile => $configName) {
 			'<input type="hidden" name="csrf_token" value="' . $_csrf_token . '">' .
 			'<input type="hidden" name="cdsp_config" value="' . htmlspecialchars($configFile, ENT_QUOTES) . '">' .
 			'<button class="btn btn-small btn-primary" type="submit" name="export" value="1" title="Download" aria-label="Download"><i class="fa-solid fa-sharp fa-download"></i></button>' .
-			'<a data-toggle="modal" href="#copy-pipeline" class="cdsp-modal-btn" data-file="' . $name . '"><button class="btn btn-small btn-primary" type="button" title="Copy" aria-label="Copy"><i class="fa-solid fa-sharp fa-copy"></i></button></a>' .
-			($active ? '' : '<a data-toggle="modal" href="#remove-pipeline" class="cdsp-modal-btn" data-file="' . $name . '"><button class="btn btn-small btn-primary" type="button" title="Remove" aria-label="Remove"><i class="fa-solid fa-sharp fa-trash"></i></button></a>') .
+			'<a data-toggle="modal" href="#copy-pipeline" class="btn btn-small btn-primary cdsp-modal-btn" data-file="' . $name . '" title="Copy" aria-label="Copy"><i class="fa-solid fa-sharp fa-copy"></i></a>' .
+			($active ? '' : '<a data-toggle="modal" href="#remove-pipeline" class="btn btn-small btn-primary cdsp-modal-btn" data-file="' . $name . '" title="Remove" aria-label="Remove"><i class="fa-solid fa-sharp fa-trash"></i></a>') .
 		'</form></td></tr>' . "\n";
 }
 // Audio device
@@ -230,7 +230,7 @@ foreach ($configs as $configFile => $configName) {
 			'<input type="hidden" name="cdsp_coeffs" value="' . $name . '">' .
 			'<button class="btn btn-small btn-primary btn-submit" type="submit" name="info" value="1" title="Info" aria-label="Info"><i class="fa-solid fa-sharp fa-info"></i></button>' .
 			'<button class="btn btn-small btn-primary" type="submit" name="export" value="1" title="Download" aria-label="Download"><i class="fa-solid fa-sharp fa-download"></i></button>' .
-			'<a data-toggle="modal" href="#remove-coeff" class="cdsp-modal-btn" data-file="' . $name . '"><button class="btn btn-small btn-primary" type="button" title="Remove" aria-label="Remove"><i class="fa-solid fa-sharp fa-trash"></i></button></a>' .
+			'<a data-toggle="modal" href="#remove-coeff" class="btn btn-small btn-primary cdsp-modal-btn" data-file="' . $name . '" title="Remove" aria-label="Remove"><i class="fa-solid fa-sharp fa-trash"></i></a>' .
 		'</form></td></tr>' . "\n";
 	if (isset($showCoeffInfo) && $showCoeffInfo == $configFile) {
 		$coeffInfoHtml = '';
