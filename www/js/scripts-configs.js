@@ -541,12 +541,6 @@ jQuery(document).ready(function($){ 'use strict';
 			});
 			html += eqFaderHtml('output', eqDraft.gain, 'Out', ' eq-fader-output', 'Output gain');
 			$('#eq-faders').html(html);
-			eqScrollable();
-		};
-		// The row scrolls sideways only when it is wider than the page, else a drag in any direction moves the fader
-		var eqScrollable = function() {
-			var row = $('#eq-faders')[0];
-			$('#eq-faders').toggleClass('eq-faders-scroll', row.scrollWidth > row.clientWidth);
 		};
 		var eqEditor = function() {
 			var band = eqDraft.bands[eqSel];
@@ -612,7 +606,7 @@ jQuery(document).ready(function($){ 'use strict';
 			return fader.data('band') === 'output' ? eqDraft.gain : eqDraft.bands[fader.data('band')].gain;
 		};
 
-		// Faders: a tap selects, a vertical drag moves the value from where it is, a horizontal swipe scrolls the row
+		// Faders: a tap selects, a vertical drag moves the value from where it is, a sideways drag scrolls the row
 		var eqDrag = null, eqLastTap = {'band': null, 'time': 0};
 		$('#eq-faders').on('pointerdown', '.eq-fader', function(e) {
 			if (e.pointerType == 'mouse' && e.button != 0) {
@@ -631,7 +625,8 @@ jQuery(document).ready(function($){ 'use strict';
 				return;
 			}
 			eqLastTap = {'band': fader.data('band'), 'time': e.timeStamp};
-			eqDrag = {'fader': fader, 'y': e.clientY, 'start': eqGain(fader), 'px': fader.find('.eq-fader-track').height(), 'moving': false};
+			eqDrag = {'fader': fader, 'x': e.clientX, 'y': e.clientY, 'start': eqGain(fader), 'scroll': $('#eq-faders').scrollLeft(),
+				'px': fader.find('.eq-fader-track').height(), 'mode': null};
 			if (e.pointerType == 'mouse') {
 				this.setPointerCapture(e.pointerId);
 				e.preventDefault();
@@ -643,16 +638,20 @@ jQuery(document).ready(function($){ 'use strict';
 			if (!eqDrag) {
 				return;
 			}
-			var dy = eqDrag.y - e.clientY;
-			if (!eqDrag.moving && Math.abs(dy) < 6) {
-				return;
-			}
-			if (!eqDrag.moving) {
-				eqDrag.moving = true;
+			var dx = e.clientX - eqDrag.x, dy = eqDrag.y - e.clientY;
+			if (!eqDrag.mode) {
+				if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) {
+					return;
+				}
+				eqDrag.mode = Math.abs(dx) > Math.abs(dy) ? 'scroll' : 'gain';
 				eqLastTap.band = null;
 				eqDrag.y = e.clientY;
 				dy = 0;
 				this.setPointerCapture(e.pointerId);
+			}
+			if (eqDrag.mode == 'scroll') {
+				$('#eq-faders').scrollLeft(eqDrag.scroll - dx);
+				return;
 			}
 			// The full range takes twice the track on a touch screen, Shift is ten times finer
 			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE / (e.pointerType == 'mouse' ? 1 : 2) / (e.shiftKey ? 10 : 1));
@@ -785,14 +784,10 @@ jQuery(document).ready(function($){ 'use strict';
 				navigator.sendBeacon('command/camilla.php?cmd=eq_preview', data);
 			}
 		});
-		// The row width changes with the page and its fonts, not only with the window
-		if (window.ResizeObserver) {
-			new ResizeObserver(eqScrollable).observe($('#eq-faders')[0]);
-		}
 		var eqResizeTimer = null;
 		$(window).on('resize', function() {
 			clearTimeout(eqResizeTimer);
-			eqResizeTimer = setTimeout(function() { eqPlot(); eqScrollable(); }, 100);
+			eqResizeTimer = setTimeout(eqPlot, 100);
 		});
 
 		eqFaders();
