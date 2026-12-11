@@ -533,7 +533,7 @@ jQuery(document).ready(function($){ 'use strict';
 			$('#eq-plot').attr('viewBox', '0 0 ' + W + ' ' + H).html(svg);
 			var suggested = Math.max(-48, Math.round((eqDraft.gain - Math.ceil(max * 10) / 10) * 10) / 10);
 			$('.eq-out-suggest').toggleClass('hide', !clip);
-			$('#btn-eq-use-gain').data('gain', suggested).text('Use ' + suggested.toFixed(1));
+			$('#btn-eq-use-gain').data('gain', suggested).text('Apply ' + suggested.toFixed(1) + ' dB');
 		};
 
 		var eqFreqLabel = function(band) {

@@ -871,7 +871,8 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 #eq-band-editor .bootstrap-select .btn {height:2rem;padding:0 .5em;line-height:calc(2rem - 2px);}
 .eq-band-step {display:flex;gap:.25em;}
 .eq-band-step input {min-width:0;}
-.eq-band-step .btn {flex:none;display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;margin:0;padding:0;}
+.eq-band-step .btn, .eq-band-field > .btn {display:flex;align-items:center;justify-content:center;height:2rem;margin:0;padding:0;}
+.eq-band-step .btn {flex:none;width:2rem;}
 /* 10-band Graphic EQ */
 .eqg-label {text-align:center;margin:.75em 0 1em .75em;opacity:.5;font-size:.9em;font-style:italic;}
 .eqg-vslider-group {margin-left:-3.25em;width:inherit;}
