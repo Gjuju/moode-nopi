@@ -513,7 +513,7 @@ jQuery(document).ready(function($){ 'use strict';
 			});
 			for (var db = -range; db <= range; db += step) {
 				svg += '<line class="' + (db == 0 ? 'eq-zero' : 'eq-grid') + '" x1="' + L + '" y1="' + y(db) + '" x2="' + (W - R) + '" y2="' + y(db) + '"/>';
-				if (db % 12 == 0 || Math.abs(db) == range) {
+				if (db % 12 == 0) {
 					svg += '<text class="eq-grid-label" x="' + (L - 4) + '" y="' + (y(db) + 3) + '" text-anchor="end">' + (db > 0 ? '+' : '') + db + '</text>';
 				}
 			}
