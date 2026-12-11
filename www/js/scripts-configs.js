@@ -729,17 +729,49 @@ jQuery(document).ready(function($){ 'use strict';
 			eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
 			eqChanged(true);
 		});
+		// Unsaved changes: confirm before what would drop them
+		var eqPending = null;
+		var eqConfirm = function(action) {
+			if (!eqDirty) {
+				action();
+				return;
+			}
+			eqPending = action;
+			$('#eq-leave').modal('show');
+		};
+		$('#btn-eq-leave').click(function() {
+			$('#eq-leave').modal('hide');
+			eqDirty = false;
+			if (eqPending) {
+				eqPending();
+			}
+		});
+		$('#eq-leave').on('hidden', function() {
+			$('#eq-curve-id').val(eqListValue);
+			eqPending = null;
+		});
+		// Links leaving the page, caught before links.js
+		document.addEventListener('click', function(e) {
+			var link = $(e.target).closest('a');
+			var href = link.attr('href') || link.parent().attr('href');
+			if (!eqDirty || !link.length || !href || href.charAt(0) == '#' || link.attr('data-toggle') || link.attr('target') == '_blank') {
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+			eqConfirm(function() { location.href = href; });
+		}, true);
 		// Same list as Audio Config: turns the Equalizer on with a curve, or off
 		var eqListValue = $('#eq-curve-id').val();
 		$('#eq-curve-id').change(function() {
-			if (eqDirty) {
-				$(this).val(eqListValue);
-				notify(NOTIFY_TITLE_ALERT, 'eq_unsaved');
-			} else if ($(this).data('switch') == 1) {
-				$('#btn-eq-switch').click();
-			} else {
-				location.assign('/eq-config.php?curve=' + $(this).val());
-			}
+			var list = $(this);
+			eqConfirm(function() {
+				if (list.data('switch') == 1) {
+					$('#btn-eq-switch').click();
+				} else {
+					location.assign('/eq-config.php?curve=' + list.val());
+				}
+			});
 		});
 		// Leaving with unsaved changes: back to the saved curve
 		$('form').on('submit', function() {

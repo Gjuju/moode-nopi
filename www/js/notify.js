@@ -74,7 +74,6 @@ function notify(title, tag, arg3, arg4 = '') {
 		// CamillaDSP
 		cdsp_update_config: 'Switching to ',
 		cdsp_config_update_failed: 'Configuraton update has failed. ',
-		eq_unsaved: 'The curve has unsaved changes: Save or Revert them first. ',
 		// Renderers
 		renderer_disconnect: 'Disconnecting from renderer... ',
 		renderer_turnoff: 'Turning off renderer... ',
@@ -148,7 +147,6 @@ function notify(title, tag, arg3, arg4 = '') {
 		// CamillaDSP
 		cdsp_update_config: 'Switching to ',
 		cdsp_config_update_failed: 'Configuraton update has failed. ',
-		eq_unsaved: 'The curve has unsaved changes: Save or Revert them first. ',
 		// Renderers
 		renderer_disconnect: 'Disconnecting from renderer... ',
 		renderer_turnoff: 'Turning off renderer... ',
