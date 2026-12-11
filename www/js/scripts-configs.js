@@ -654,8 +654,8 @@ jQuery(document).ready(function($){ 'use strict';
 				dy = 0;
 				this.setPointerCapture(e.pointerId);
 			}
-			// Shift: ten times finer
-			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE / (e.shiftKey ? 10 : 1));
+			// The full range takes twice the track on a touch screen, Shift is ten times finer
+			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE / (e.pointerType == 'mouse' ? 1 : 2) / (e.shiftKey ? 10 : 1));
 		});
 		$('#eq-faders').on('pointerup pointercancel', '.eq-fader', function() {
 			eqDrag = null;
@@ -708,6 +708,12 @@ jQuery(document).ready(function($){ 'use strict';
 			eqOrigin.splice(eqSel, 1);
 			eqSel = Math.max(0, Math.min(eqSel, eqDraft.bands.length - 1));
 			eqChanged(true);
+		});
+		$('.eq-band-step .btn').click(function() {
+			var fader = $('.eq-fader[data-band="' + eqSel + '"]');
+			if (fader.length) {
+				eqSetGain(fader, eqGain(fader) + parseFloat($(this).data('step')));
+			}
 		});
 		$('#btn-eq-reset-band').click(function() {
 			eqDraft.bands[eqSel] = JSON.parse(JSON.stringify(eqSaved.bands[eqOrigin[eqSel]]));

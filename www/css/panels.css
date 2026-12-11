@@ -868,6 +868,10 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 .eq-band-field.hide, .eq-band-actions .hide {display:none;}
 .eq-band-field select, .eq-band-field input {width:8em;margin:.25em 0 0;box-sizing:border-box;height:2em;}
 .eq-band-field select {width:10em;}
+.eq-band-field label {margin:0;}
+.eq-band-step {display:flex;align-items:flex-end;gap:.25em;}
+.eq-band-step input {width:5em;}
+.eq-band-step .btn {min-width:2.5em;height:2em;margin:0;}
 /* 10-band Graphic EQ */
 .eqg-label {text-align:center;margin:.75em 0 1em .75em;opacity:.5;font-size:.9em;font-style:italic;}
 .eqg-vslider-group {margin-left:-3.25em;width:inherit;}
