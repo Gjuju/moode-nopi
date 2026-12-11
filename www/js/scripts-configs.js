@@ -731,6 +731,15 @@ jQuery(document).ready(function($){ 'use strict';
 			eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
 			eqChanged(true);
 		});
+		// Unsaved changes heard: back to the saved curve
+		var eqHearSaved = function() {
+			if (eqLive && eqDirty) {
+				var data = new FormData();
+				data.append('curve_id', eqCurveId);
+				data.append('settings', JSON.stringify(eqSaved));
+				navigator.sendBeacon('command/camilla.php?cmd=eq_preview', data);
+			}
+		};
 		// Unsaved changes: confirm before what would drop them
 		var eqPending = null;
 		var eqConfirm = function(action) {
@@ -741,16 +750,26 @@ jQuery(document).ready(function($){ 'use strict';
 			eqPending = action;
 			$('#eq-leave').modal('show');
 		};
+		// The modal hides synchronously (no fade): take the action before hiding it
 		$('#btn-eq-leave').click(function() {
-			$('#eq-leave').modal('hide');
+			var action = eqPending;
+			eqPending = null;
+			eqHearSaved();
 			eqDirty = false;
-			if (eqPending) {
-				eqPending();
+			$('#eq-leave').modal('hide');
+			if (action) {
+				action();
 			}
 		});
+		// Cancel: back to the curve in the list
 		$('#eq-leave').on('hidden', function() {
-			$('#eq-curve-id').val(eqListValue);
-			eqPending = null;
+			if (eqPending) {
+				$('#eq-curve-id').val(eqListValue);
+				if ($.fn.selectpicker) {
+					$('#eq-curve-id').selectpicker('render');
+				}
+				eqPending = null;
+			}
 		});
 		// Links leaving the page, caught before links.js
 		document.addEventListener('click', function(e) {
@@ -779,14 +798,7 @@ jQuery(document).ready(function($){ 'use strict';
 		$('form').on('submit', function() {
 			eqDirty = false;
 		});
-		$(window).on('pagehide', function() {
-			if (eqLive && eqDirty) {
-				var data = new FormData();
-				data.append('curve_id', eqCurveId);
-				data.append('settings', JSON.stringify(eqSaved));
-				navigator.sendBeacon('command/camilla.php?cmd=eq_preview', data);
-			}
-		});
+		$(window).on('pagehide', eqHearSaved);
 		var eqResizeTimer = null;
 		$(window).on('resize', function() {
 			clearTimeout(eqResizeTimer);
