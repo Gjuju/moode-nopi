@@ -84,16 +84,18 @@ class Eq {
 		return $clean;
 	}
 
-	// CamillaDSP Biquad parameters of a band
-	static function biquadParameters($band) {
+	// CamillaDSP filter of a band (Tilt is a BiquadCombo)
+	static function filterConfig($band) {
 		switch ($band['type']) {
 			case 'Tilt':
-				return array('type' => 'Tilt', 'gain' => $band['gain']);
+				return array('type' => 'BiquadCombo', 'parameters' => array('type' => 'Tilt', 'gain' => $band['gain']));
 			case 'LowshelfFO':
 			case 'HighshelfFO':
-				return array('type' => $band['type'], 'freq' => $band['freq'], 'gain' => $band['gain']);
+				return array('type' => 'Biquad', 'parameters' => array('type' => $band['type'],
+					'freq' => $band['freq'], 'gain' => $band['gain']));
 			default:
-				return array('type' => $band['type'], 'freq' => $band['freq'], 'q' => $band['q'], 'gain' => $band['gain']);
+				return array('type' => 'Biquad', 'parameters' => array('type' => $band['type'],
+					'freq' => $band['freq'], 'q' => $band['q'], 'gain' => $band['gain']));
 		}
 	}
 }

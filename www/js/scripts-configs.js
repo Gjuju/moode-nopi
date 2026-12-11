@@ -427,4 +427,212 @@ jQuery(document).ready(function($){ 'use strict';
 			$(spanId).css('display', 'none');
 		}
     });
+	// Equalizer page
+	if ($('#eq-editor').length) {
+		var eqSaved = JSON.parse($('#eq-form .eq-curve-settings').val());
+		var eqDraft = JSON.parse(JSON.stringify(eqSaved));
+		var eqSel = 0;
+		var eqLive = $('#eq-editor').data('live') == 1;
+		var eqCurveId = $('#eq-editor').data('curve-id');
+		var eqTimer = null;
+		var eqDirty = false;
+		var EQ_FS = 48000;
+
+		// Biquad coefficients as CamillaDSP computes them (src/filters/biquad.rs, biquadcombo.rs)
+		var eqBiquads = function(band) {
+			var A = Math.pow(10, band.gain / 40), w = 2 * Math.PI * band.freq / EQ_FS;
+			var sn = Math.sin(w), cs = Math.cos(w), tn = Math.tan(w / 2), beta, alpha;
+			switch (band.type) {
+				case 'Tilt':
+					return eqBiquads({type: 'Lowshelf', freq: 110, q: 0.35, gain: -band.gain / 2}).concat(
+						eqBiquads({type: 'Highshelf', freq: 3500, q: 0.35, gain: band.gain / 2}));
+				case 'Lowshelf':
+					beta = sn * Math.sqrt(A) / band.q;
+					return [[A * ((A + 1) - (A - 1) * cs + beta), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - beta),
+						(A + 1) + (A - 1) * cs + beta, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - beta]];
+				case 'Highshelf':
+					beta = sn * Math.sqrt(A) / band.q;
+					return [[A * ((A + 1) + (A - 1) * cs + beta), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - beta),
+						(A + 1) - (A - 1) * cs + beta, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - beta]];
+				case 'LowshelfFO':
+					return [[A * A * tn + A, A * A * tn - A, 0, tn + A, tn - A, 0]];
+				case 'HighshelfFO':
+					return [[A * tn + A * A, A * tn - A * A, 0, A * tn + 1, A * tn - 1, 0]];
+				default: // Peaking
+					alpha = sn / (2 * band.q);
+					return [[1 + alpha * A, -2 * cs, 1 - alpha * A, 1 + alpha / A, -2 * cs, 1 - alpha / A]];
+			}
+		};
+		// Magnitude in dB of a list of bands at frequency f
+		var eqResponse = function(bands, f) {
+			var w = 2 * Math.PI * f / EQ_FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w), db = 0;
+			bands.forEach(function(band) {
+				eqBiquads(band).forEach(function(k) {
+					var nr = k[0] + k[1] * c1 + k[2] * c2, ni = -k[1] * s1 - k[2] * s2;
+					var dr = k[3] + k[4] * c1 + k[5] * c2, di = -k[4] * s1 - k[5] * s2;
+					db += 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
+				});
+			});
+			return db;
+		};
+		var eqFreqs = [];
+		for (var i = 0; i <= 200; i++) {
+			eqFreqs.push(20 * Math.pow(1000, i / 200));
+		}
+
+		var eqPlot = function() {
+			var W = 600, H = 180, total = [], peak = -99, range = 12;
+			eqFreqs.forEach(function(f) {
+				var db = eqResponse(eqDraft.bands, f);
+				peak = Math.max(peak, db);
+				total.push(db + eqDraft.gain);
+			});
+			total.forEach(function(db) { range = Math.max(range, Math.ceil(Math.abs(db) / 6) * 6); });
+			var x = function(f) { return W * Math.log(f / 20) / Math.log(1000); };
+			var y = function(db) { return H / 2 - db * (H / 2 - 4) / range; };
+			var svg = '';
+			[100, 1000, 10000].forEach(function(f) {
+				svg += '<line class="eq-grid" x1="' + x(f) + '" y1="0" x2="' + x(f) + '" y2="' + H + '"/>' +
+					'<text class="eq-grid-label" x="' + (x(f) + 3) + '" y="' + (H - 4) + '">' + (f < 1000 ? f : f / 1000 + 'k') + '</text>';
+			});
+			for (var db = -range; db <= range; db += 6) {
+				svg += '<line class="' + (db == 0 ? 'eq-zero' : 'eq-grid') + '" x1="0" y1="' + y(db) + '" x2="' + W + '" y2="' + y(db) + '"/>';
+			}
+			svg += '<text class="eq-grid-label" x="3" y="12">+' + range + ' dB</text>';
+			svg += '<polyline class="eq-curve" points="' + total.map(function(db, i) {
+				return x(eqFreqs[i]).toFixed(1) + ',' + y(db).toFixed(1);
+			}).join(' ') + '"/>';
+			var band = eqDraft.bands[eqSel];
+			if (band) {
+				var fx = band.type == 'Tilt' ? 620 : band.freq;
+				svg += '<circle class="eq-dot" cx="' + x(fx) + '" cy="' + y(eqResponse(eqDraft.bands, fx) + eqDraft.gain) + '" r="5"/>';
+			}
+			$('#eq-plot').html(svg);
+			// Headroom: the boost of the bands, compensated by the output gain
+			var suggested = Math.min(0, -Math.ceil(peak * 10) / 10);
+			var msg = 'Peak of the bands ' + (peak > 0 ? '+' : '') + peak.toFixed(1) + ' dB, output gain ' + eqDraft.gain.toFixed(1) + ' dB';
+			if (peak + eqDraft.gain > 0.05) {
+				msg += ' - may clip, suggested output gain ' + suggested.toFixed(1) + ' dB <button id="btn-eq-use-gain" class="btn btn-small btn-primary" type="button" data-gain="' + suggested + '">Use</button>';
+			}
+			$('#eq-headroom').html(msg);
+		};
+
+		var eqFreqLabel = function(band) {
+			return band.type == 'Tilt' ? 'Tilt' : (band.freq >= 1000 ? +(band.freq / 1000).toFixed(1) + 'k' : Math.round(band.freq));
+		};
+		var eqFaders = function() {
+			var html = '';
+			eqDraft.bands.forEach(function(band, i) {
+				html += '<div class="eq-fader' + (i == eqSel ? ' eq-fader-selected' : '') + '" data-band="' + i + '">' +
+					'<div class="eq-fader-value">' + band.gain.toFixed(1) + '</div>' +
+					'<input class="eq-vslide" type="range" min="-24" max="24" step="0.1" value="' + band.gain + '" aria-label="Band ' + (i + 1) + ' gain">' +
+					'<div class="eq-fader-freq">' + eqFreqLabel(band) + '</div></div>';
+			});
+			html += '<div class="eq-fader eq-fader-output" data-band="output">' +
+				'<div class="eq-fader-value">' + eqDraft.gain.toFixed(1) + '</div>' +
+				'<input class="eq-vslide" type="range" min="-24" max="24" step="0.1" value="' + eqDraft.gain + '" aria-label="Output gain">' +
+				'<div class="eq-fader-freq">Out</div></div>';
+			$('#eq-faders').html(html);
+		};
+		var eqEditor = function() {
+			var band = eqDraft.bands[eqSel];
+			$('#eq-band-editor .control-group, #btn-eq-remove-band').toggleClass('hide', !band);
+			if (band) {
+				$('#eq-band-number').text(eqSel + 1);
+				$('#eq-band-type').val(band.type);
+				$('#eq-band-freq').val(band.freq);
+				$('#eq-band-q').val(band.q);
+				$('#eq-band-gain').val(band.gain);
+				$('#eq-band-editor .eq-band-freq').toggleClass('hide', band.type == 'Tilt');
+				$('#eq-band-editor .eq-band-q').toggleClass('hide', band.type == 'Tilt' || band.type.slice(-2) == 'FO');
+			}
+		};
+		// Apply the draft: redraw, and hear it when this is the active curve
+		var eqChanged = function(redrawFaders) {
+			eqDirty = JSON.stringify(eqDraft) != JSON.stringify(eqSaved);
+			$('#eq-unsaved').toggleClass('hide', !eqDirty);
+			$('.eq-curve-settings').val(JSON.stringify(eqDraft));
+			if (redrawFaders) {
+				eqFaders();
+				eqEditor();
+			}
+			eqPlot();
+			if (eqLive) {
+				clearTimeout(eqTimer);
+				eqTimer = setTimeout(function() {
+					$.post('command/camilla.php?cmd=eq_preview', {'curve_id': eqCurveId, 'settings': JSON.stringify(eqDraft)});
+				}, 200);
+			}
+		};
+		var eqNum = function(value, min, max) {
+			var n = parseFloat(value);
+			return isNaN(n) ? min : Math.min(max, Math.max(min, n));
+		};
+
+		$('#eq-faders').on('input', '.eq-vslide', function() {
+			var fader = $(this).closest('.eq-fader'), gain = eqNum($(this).val(), -24, 24);
+			if (fader.data('band') == 'output') {
+				eqDraft.gain = gain;
+			} else {
+				eqSel = fader.data('band');
+				eqDraft.bands[eqSel].gain = gain;
+				$('.eq-fader').removeClass('eq-fader-selected');
+				fader.addClass('eq-fader-selected');
+				eqEditor();
+			}
+			fader.find('.eq-fader-value').text(gain.toFixed(1));
+			eqChanged(false);
+		});
+		$('#eq-faders').on('pointerdown focusin', '.eq-fader', function() {
+			if ($(this).data('band') !== 'output' && $(this).data('band') != eqSel) {
+				eqSel = $(this).data('band');
+				$('.eq-fader').removeClass('eq-fader-selected');
+				$(this).addClass('eq-fader-selected');
+				eqEditor();
+				eqPlot();
+			}
+		});
+		$('#eq-band-type, #eq-band-freq, #eq-band-q, #eq-band-gain').on('change', function() {
+			var band = eqDraft.bands[eqSel];
+			band.type = $('#eq-band-type').val();
+			band.freq = eqNum($('#eq-band-freq').val(), 10, 20000);
+			band.q = eqNum($('#eq-band-q').val(), 0.1, 10);
+			band.gain = eqNum($('#eq-band-gain').val(), -24, 24);
+			eqChanged(true);
+		});
+		$('#btn-eq-add-band').click(function() {
+			eqDraft.bands.splice(eqSel + 1, 0, {'type': 'Peaking', 'freq': 1000, 'q': 1, 'gain': 0});
+			eqSel = Math.min(eqSel + 1, eqDraft.bands.length - 1);
+			eqChanged(true);
+		});
+		$('#btn-eq-remove-band').click(function() {
+			eqDraft.bands.splice(eqSel, 1);
+			eqSel = Math.max(0, Math.min(eqSel, eqDraft.bands.length - 1));
+			eqChanged(true);
+		});
+		$('#eq-headroom').on('click', '#btn-eq-use-gain', function() {
+			eqDraft.gain = parseFloat($(this).data('gain'));
+			eqChanged(true);
+		});
+		$('#btn-eq-revert').click(function() {
+			eqDraft = JSON.parse(JSON.stringify(eqSaved));
+			eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
+			eqChanged(true);
+		});
+		$('#eq-curve-id').change(function() {
+			location.assign('/eq-config.php?curve=' + $(this).val());
+		});
+		$('form').on('submit', function() {
+			eqDirty = false;
+		});
+		$(window).on('beforeunload', function() {
+			if (eqDirty) {
+				return 'Unsaved changes';
+			}
+		});
+
+		eqFaders();
+		eqEditor();
+		eqPlot();
+	}
 });

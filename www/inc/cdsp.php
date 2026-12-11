@@ -168,29 +168,45 @@ class CamillaDsp {
         return $this->configFile == '__quick_convolution__.yml';
     }
 
-    // Generate the Equalizer config from the active curve, with the moOde devices
-    function writeEqualizerConfig() {
-        $eq = new Eq(sqlConnect());
-        $curve = $eq->getCurve($eq->getActiveId());
-        $ymlCfg = yaml_parse_file($this->CAMILLA_CONFIG_DIR . '/__config_template__.yml');
-        $ymlCfg['title'] = 'Equalizer';
-        $ymlCfg['description'] = 'Equalizer curve: ' . ($curve['name'] ?? 'none');
-        $ymlCfg['filters'] = array('mastergain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
-        $names = array('mastergain');
-        foreach ($curve['bands'] ?? array() as $i => $band) {
-            $name = 'band_' . ($i + 1);
-            $ymlCfg['filters'][$name] = array('type' => 'Biquad', 'parameters' => Eq::biquadParameters($band));
-            $names[] = $name;
+    // Generate the Equalizer config from a curve (the active one by default), with the moOde devices
+    function writeEqualizerConfig($curve = null) {
+        if ($curve == null) {
+            $eq = new Eq(sqlConnect());
+            $curve = $eq->getCurve($eq->getActiveId());
         }
-        $ymlCfg['pipeline'] = array(
-            array('type' => 'Filter', 'channels' => array(0), 'names' => $names),
-            array('type' => 'Filter', 'channels' => array(1), 'names' => $names));
+        $ymlCfg = yaml_parse_file($this->CAMILLA_CONFIG_DIR . '/__config_template__.yml');
+        $this->setEqualizerFilters($ymlCfg, $curve);
         file_put_contents($this->CAMILLA_CONFIG_DIR . '/configs/' . Eq::CONFIG_FILE, yaml_emit($ymlCfg));
 
         $configFile = $this->configFile;
         $this->configFile = Eq::CONFIG_FILE;
         $this->setPlaybackDevice($_SESSION['cardnum'], $_SESSION['alsa_output_mode']);
         $this->configFile = $configFile;
+    }
+
+    // Apply a curve being edited: keep the devices of the Equalizer config, then reload it
+    function previewEqualizer($curve) {
+        $configFileName = $this->CAMILLA_CONFIG_DIR . '/configs/' . Eq::CONFIG_FILE;
+        $ymlCfg = yaml_parse_file($configFileName);
+        $this->setEqualizerFilters($ymlCfg, $curve);
+        $yaml = preg_replace('/^---\s*\R/', '', yaml_emit($ymlCfg));
+        file_put_contents($configFileName, preg_replace('/\R\.\.\.\s*$/', "\n", $yaml));
+        $this->reloadConfig();
+    }
+
+    private function setEqualizerFilters(&$ymlCfg, $curve) {
+        $ymlCfg['title'] = 'Equalizer';
+        $ymlCfg['description'] = 'Equalizer curve: ' . ($curve['name'] ?? 'none');
+        $ymlCfg['filters'] = array('mastergain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
+        $names = array('mastergain');
+        foreach ($curve['bands'] ?? array() as $i => $band) {
+            $name = 'band_' . ($i + 1);
+            $ymlCfg['filters'][$name] = Eq::filterConfig($band);
+            $names[] = $name;
+        }
+        $ymlCfg['pipeline'] = array(
+            array('type' => 'Filter', 'channels' => array(0), 'names' => $names),
+            array('type' => 'Filter', 'channels' => array(1), 'names' => $names));
     }
 
     function writeQuickConvolutionConfig() {
