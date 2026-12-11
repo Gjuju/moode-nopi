@@ -635,6 +635,8 @@ jQuery(document).ready(function($){ 'use strict';
 			if (e.pointerType == 'mouse') {
 				this.setPointerCapture(e.pointerId);
 				e.preventDefault();
+				// Keep the keys on the fader clicked
+				fader.find('.eq-fader-track')[0].focus({'preventScroll': true});
 			}
 		});
 		$('#eq-faders').on('pointermove', '.eq-fader', function(e) {
@@ -652,7 +654,8 @@ jQuery(document).ready(function($){ 'use strict';
 				dy = 0;
 				this.setPointerCapture(e.pointerId);
 			}
-			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE);
+			// Shift: ten times finer
+			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE / (e.shiftKey ? 10 : 1));
 		});
 		$('#eq-faders').on('pointerup pointercancel', '.eq-fader', function() {
 			eqDrag = null;
@@ -661,10 +664,20 @@ jQuery(document).ready(function($){ 'use strict';
 			eqSelect($(this).closest('.eq-fader'));
 		});
 		$('#eq-faders').on('keydown', '.eq-fader-track', function(e) {
-			var steps = {'ArrowUp': 0.5, 'ArrowRight': 0.5, 'ArrowDown': -0.5, 'ArrowLeft': -0.5, 'PageUp': 3, 'PageDown': -3};
+			var steps = {'ArrowUp': 0.1, 'ArrowRight': 0.1, 'ArrowDown': -0.1, 'ArrowLeft': -0.1, 'PageUp': 1, 'PageDown': -1};
 			if (steps[e.key] !== undefined) {
 				var fader = $(this).closest('.eq-fader');
-				eqSetGain(fader, eqGain(fader) + steps[e.key]);
+				eqSetGain(fader, eqGain(fader) + steps[e.key] * (e.shiftKey ? 10 : 1));
+				e.preventDefault();
+			}
+		});
+		// Mouse wheel over a fader: 0.1 dB a notch, 1 dB with Shift
+		$('#eq-faders').on('wheel', '.eq-fader', function(e) {
+			var dy = e.originalEvent.deltaY || e.originalEvent.deltaX;
+			if (dy) {
+				var fader = $(this);
+				eqSelect(fader);
+				eqSetGain(fader, eqGain(fader) + (dy < 0 ? 0.1 : -0.1) * (e.shiftKey ? 10 : 1));
 				e.preventDefault();
 			}
 		});
