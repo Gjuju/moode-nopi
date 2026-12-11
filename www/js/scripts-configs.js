@@ -671,13 +671,13 @@ jQuery(document).ready(function($){ 'use strict';
 				e.preventDefault();
 			}
 		});
-		// Mouse wheel over a fader: 0.1 dB a notch, 1 dB with Shift
+		// Vertical mouse wheel over a fader: 0.1 dB a notch; sideways scrolling (Shift + wheel, touchpad) still scrolls the row
 		$('#eq-faders').on('wheel', '.eq-fader', function(e) {
-			var dy = e.originalEvent.deltaY || e.originalEvent.deltaX;
-			if (dy) {
+			var ev = e.originalEvent;
+			if (!e.shiftKey && Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) {
 				var fader = $(this);
 				eqSelect(fader);
-				eqSetGain(fader, eqGain(fader) + (dy < 0 ? 0.1 : -0.1) * (e.shiftKey ? 10 : 1));
+				eqSetGain(fader, eqGain(fader) + (ev.deltaY < 0 ? 0.1 : -0.1));
 				e.preventDefault();
 			}
 		});
@@ -785,6 +785,10 @@ jQuery(document).ready(function($){ 'use strict';
 				navigator.sendBeacon('command/camilla.php?cmd=eq_preview', data);
 			}
 		});
+		// The row width changes with the page and its fonts, not only with the window
+		if (window.ResizeObserver) {
+			new ResizeObserver(eqScrollable).observe($('#eq-faders')[0]);
+		}
 		var eqResizeTimer = null;
 		$(window).on('resize', function() {
 			clearTimeout(eqResizeTimer);
