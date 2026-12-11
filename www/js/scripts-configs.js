@@ -532,7 +532,8 @@ jQuery(document).ready(function($){ 'use strict';
 				(max > 0 ? '+' : '') + max.toFixed(1) + ' dB' + (clip ? ' - may clip' : '') + '</text>';
 			$('#eq-plot').attr('viewBox', '0 0 ' + W + ' ' + H).html(svg);
 			var suggested = Math.max(-48, Math.round((eqDraft.gain - Math.ceil(max * 10) / 10) * 10) / 10);
-			$('#btn-eq-use-gain').toggleClass('hide', !clip).data('gain', suggested).text('Output gain ' + suggested.toFixed(1) + ' dB');
+			$('.eq-out-suggest').toggleClass('hide', !clip);
+			$('#btn-eq-use-gain').data('gain', suggested).text('Use ' + suggested.toFixed(1));
 		};
 
 		var eqFreqLabel = function(band) {
@@ -555,9 +556,15 @@ jQuery(document).ready(function($){ 'use strict';
 			html += eqFaderHtml('output', eqDraft.gain, 'Out', ' eq-fader-output', 'Output gain');
 			$('#eq-faders').html(html);
 		};
+		// Editor of the selected fader: a band, or the output gain
 		var eqEditor = function() {
-			var band = eqDraft.bands[eqSel];
-			$('#eq-band-editor .eq-band-field, #btn-eq-remove-band').toggleClass('hide', !band);
+			var out = eqSel === 'output', band = out ? undefined : eqDraft.bands[eqSel];
+			$('.eq-band-only, #btn-eq-reset-band, #btn-eq-remove-band').toggleClass('hide', !band);
+			$('.eq-out-only').toggleClass('hide', !out);
+			$('.eq-band-actions').toggleClass('hide', out);
+			if (out) {
+				$('#eq-out-gain').val(eqDraft.gain);
+			}
 			if (band) {
 				$('#eq-band-number').text(eqSel + 1);
 				$('#eq-band-type').val(band.type);
@@ -580,6 +587,7 @@ jQuery(document).ready(function($){ 'use strict';
 		var eqChanged = function(redrawFaders) {
 			eqDirty = JSON.stringify(eqDraft) != JSON.stringify(eqSaved);
 			$('#eq-unsaved').toggleClass('hide', !eqDirty);
+			$('#btn-eq-save, #btn-eq-revert').prop('disabled', !eqDirty);
 			$('.eq-curve-settings').val(JSON.stringify(eqDraft));
 			if (redrawFaders) {
 				eqFaders();
@@ -596,7 +604,7 @@ jQuery(document).ready(function($){ 'use strict';
 			return isNaN(n) ? min : Math.min(max, Math.max(min, n));
 		};
 		var eqSelect = function(fader) {
-			if (fader.data('band') !== 'output' && fader.data('band') != eqSel) {
+			if (fader.data('band') !== eqSel) {
 				eqSel = fader.data('band');
 				$('.eq-fader').removeClass('eq-fader-selected');
 				fader.addClass('eq-fader-selected');
@@ -609,6 +617,7 @@ jQuery(document).ready(function($){ 'use strict';
 			gain = Math.round(eqNum(gain, lim[0], lim[1]) * 10) / 10;
 			if (fader.data('band') === 'output') {
 				eqDraft.gain = gain;
+				$('#eq-out-gain').val(gain);
 			} else {
 				eqDraft.bands[fader.data('band')].gain = gain;
 				$('#eq-band-gain').val(gain);
@@ -736,6 +745,13 @@ jQuery(document).ready(function($){ 'use strict';
 			eqDraft.bands[eqSel] = JSON.parse(JSON.stringify(eqSaved.bands[eqOrigin[eqSel]]));
 			eqChanged(true);
 		});
+		$('#eq-out-gain').on('change', function() {
+			eqSetGain($('.eq-fader[data-band="output"]'), $(this).val());
+		});
+		// May clip in the plot: go to the output gain
+		$('#eq-plot').on('click', '.eq-clip', function() {
+			eqSelect($('.eq-fader[data-band="output"]'));
+		});
 		$('#btn-eq-use-gain').click(function() {
 			eqDraft.gain = parseFloat($(this).data('gain'));
 			eqChanged(true);
@@ -743,7 +759,9 @@ jQuery(document).ready(function($){ 'use strict';
 		$('#btn-eq-revert').click(function() {
 			eqDraft = JSON.parse(JSON.stringify(eqSaved));
 			eqOrigin = eqSaved.bands.map(function(band, i) { return i; });
-			eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
+			if (eqSel !== 'output') {
+				eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
+			}
 			eqChanged(true);
 		});
 		// Unsaved changes heard: back to the saved curve

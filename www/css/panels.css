@@ -841,7 +841,7 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 #eq-plot .eq-zero {stroke:rgba(255,255,255,.3);stroke-width:1;shape-rendering:crispEdges;}
 #eq-plot .eq-grid-label {fill:#999;font-size:12px;}
 #eq-plot .eq-max {fill:#bbb;font-size:12px;}
-#eq-plot .eq-max.eq-clip {fill:#e74c3c;}
+#eq-plot .eq-max.eq-clip {fill:#e74c3c;cursor:pointer;}
 #eq-plot .eq-curve {fill:none;stroke:var(--accentxts);stroke-width:1.5;stroke-linejoin:round;}
 #eq-plot .eq-dot {fill:var(--accentxts);}
 #eq-faders {display:flex;gap:.25em;overflow-x:auto;padding:.75em 0 .25em;}

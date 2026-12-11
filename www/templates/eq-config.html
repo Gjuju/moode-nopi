@@ -15,11 +15,9 @@
 		<input type="hidden" class="eq-curve-settings" name="curve_settings" value="$_curve_settings">
 
 		<legend>Curve
-			<button id="btn-eq-save" class="legend-config btn btn-medium btn-primary btn-submit" type="submit" name="save" value="1">Save</button>
 			<a href="#rm-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">Remove</button></a>
 			<a href="#clone-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">Clone</button></a>
 			<a href="#new-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">New</button></a>
-			<button id="btn-eq-revert" class="legend-config btn btn-medium btn-primary" type="button">Revert</button>
 		</legend>
 
 		<p class="sub-legend">$_live_msg</p>
@@ -29,6 +27,8 @@
 				$_select[curve]
 			</select>
 			<button id="btn-eq-switch" class="hide" type="submit" name="update_eq" value="1"></button>
+			<button id="btn-eq-save" class="btn btn-medium btn-primary config-btn btn-submit" type="submit" name="save" value="1" disabled>Save</button>
+			<button id="btn-eq-revert" class="btn btn-medium btn-primary config-btn" type="button" disabled>Revert</button>
 			<span id="eq-unsaved" class="config-btn-after hide">Unsaved changes</span>
 		</div>
 
@@ -37,7 +37,7 @@
 			<div id="eq-faders"></div>
 
 			<div id="eq-band-editor">
-				<div class="eq-band-fields">
+				<div class="eq-band-fields eq-band-only">
 					<div class="eq-band-field">
 						<label for="eq-band-type">Band <span id="eq-band-number"></span></label>
 						<select id="eq-band-type">
@@ -61,11 +61,24 @@
 						</div>
 					</div>
 				</div>
+				<div class="eq-band-fields eq-out-only hide">
+					<div class="eq-band-field">
+						<label for="eq-out-gain">Output gain (dB)</label>
+						<div class="eq-band-step">
+							<button class="btn btn-medium btn-primary" type="button" data-step="-0.1" aria-label="Output gain -0.1 dB">&minus;</button>
+							<input id="eq-out-gain" type="number" min="-48" max="24" step="0.1">
+							<button class="btn btn-medium btn-primary" type="button" data-step="0.1" aria-label="Output gain +0.1 dB">+</button>
+						</div>
+					</div>
+					<div class="eq-band-field eq-out-suggest hide">
+						<label for="btn-eq-use-gain">May clip, suggested (dB)</label>
+						<button id="btn-eq-use-gain" class="btn btn-medium btn-primary" type="button"></button>
+					</div>
+				</div>
 				<div class="eq-band-actions">
 					<button id="btn-eq-reset-band" class="btn btn-medium btn-primary" type="button">Reset band</button>
 					<button id="btn-eq-remove-band" class="btn btn-medium btn-primary" type="button">Remove band</button>
 					<button id="btn-eq-add-band" class="btn btn-medium btn-primary" type="button">Add band</button>
-					<button id="btn-eq-use-gain" class="btn btn-medium btn-primary hide" type="button"></button>
 				</div>
 			</div>
 		</div>
