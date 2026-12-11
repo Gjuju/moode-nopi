@@ -60,12 +60,14 @@ if (isset($_POST['save']) && $_POST['save'] == '1' && $curveId && is_array($post
 		$_SESSION['notify']['msg'] = 'Curve created.';
 	}
 } else if (isset($_POST['remove_curve']) && $_POST['remove_curve'] == '1' && $curveId && count($curves) > 1) {
-	// The curve in use: the Equalizer turns off
-	$eq->selectCurve(0, $cdsp);
+	// The curve in use: the Equalizer stays on and goes to Flat (or the first other curve), a reload and not a restart
+	$others = array_diff_key($curves, array($curveId => ''));
+	$nextId = array_search('Flat', $others) ?: array_key_first($others);
+	$eq->selectCurve($nextId, $cdsp);
 	$eq->removeCurve($curveId);
-	$curveId = 0;
+	$curveId = $nextId;
 	$_SESSION['notify']['title'] = NOTIFY_TITLE_INFO;
-	$_SESSION['notify']['msg'] = 'Curve removed, the Equalizer is off.';
+	$_SESSION['notify']['msg'] = 'Curve removed.';
 }
 unset($cdsp);
 
