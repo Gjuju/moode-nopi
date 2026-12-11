@@ -485,14 +485,17 @@ jQuery(document).ready(function($){ 'use strict';
 		var EQ_RANGE = 24;
 		var eqPlot = function() {
 			var W = Math.max(300, Math.round($('#eq-plot').width())), H = Math.round($('#eq-plot').height()) || 160;
-			var L = 32, R = 6, T = 8, B = 18, total = [], max = -99;
+			var L = 32, R = 6, T = 8, B = 18, total = [], max = -99, min = 99;
 			eqFreqs.forEach(function(f) {
 				var db = eqResponse(eqDraft.bands, f) + eqDraft.gain;
 				max = Math.max(max, db);
+				min = Math.min(min, db);
 				total.push(db);
 			});
+			// Symmetric scale, +-24 dB at least, widened by 12 dB steps to show the whole curve
+			var range = Math.max(EQ_RANGE, Math.ceil(Math.max(max, -min) / 12) * 12), step = range > EQ_RANGE ? 12 : 6;
 			var x = function(f) { return L + (W - L - R) * Math.log(f / 20) / Math.log(1000); };
-			var y = function(db) { return T + (H - T - B) * (EQ_RANGE - Math.max(-EQ_RANGE, Math.min(EQ_RANGE, db))) / (2 * EQ_RANGE); };
+			var y = function(db) { return T + (H - T - B) * (range - db) / (2 * range); };
 			var svg = '';
 			[20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function(f) {
 				svg += '<line class="eq-grid" x1="' + x(f) + '" y1="' + T + '" x2="' + x(f) + '" y2="' + (H - B) + '"/>';
@@ -500,9 +503,9 @@ jQuery(document).ready(function($){ 'use strict';
 					svg += '<text class="eq-grid-label" x="' + x(f) + '" y="' + (H - 5) + '" text-anchor="middle">' + (f < 1000 ? f : f / 1000 + 'k') + '</text>';
 				}
 			});
-			for (var db = -EQ_RANGE; db <= EQ_RANGE; db += 6) {
+			for (var db = -range; db <= range; db += step) {
 				svg += '<line class="' + (db == 0 ? 'eq-zero' : 'eq-grid') + '" x1="' + L + '" y1="' + y(db) + '" x2="' + (W - R) + '" y2="' + y(db) + '"/>';
-				if (db % 12 == 0) {
+				if (db % (2 * step) == 0) {
 					svg += '<text class="eq-grid-label" x="' + (L - 4) + '" y="' + (y(db) + 3) + '" text-anchor="end">' + (db > 0 ? '+' : '') + db + '</text>';
 				}
 			}
