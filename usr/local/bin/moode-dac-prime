@@ -18,6 +18,6 @@ SEL=$(sqlite3 /var/local/www/db/moode-sqlite3.db "SELECT value FROM cfg_mpd WHER
 [ -e "/proc/asound/card$CARD/pcm0p" ] || exit 0
 # ~1s of S16_LE/44k1 zeros; plughw adapts the format to whatever the DAC accepts.
 # hw is not used directly: the goal is only to settle the DAC, and this runs before
-# the DSP chain (camilladsp/alsaequal) is up.
+# the DSP chain (camilladsp) is up.
 head -c 176400 /dev/zero | aplay -D "plughw:$CARD,0" -f S16_LE -r 44100 -c 2 -t raw -q 2>/dev/null || true
 exit 0

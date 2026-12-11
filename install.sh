@@ -263,11 +263,9 @@ CORE_PKGS=(
 	php-fpm php-cli php-sqlite3 php-curl php-gd php-xml php-zip php-mbstring php-yaml
 	mpd mpc
 	alsa-utils
-	# ALSA DSP plugins (Configure > Audio): libasound2-plugin-equal = the `type
-	# equal` plugin behind the Graphic EQ; caps = the LADSPA pack (Eq10, EqFA4p) -
-	# the 12-band Parametric EQ (EqFA12p, id 2611) is a moOde extension absent from
-	# stock caps and needs caps=*moode1 (Phase 1e); bs2b-ladspa = Crossfeed.
-	libasound2-plugin-equal caps bs2b-ladspa
+	# ALSA DSP plugin (Configure > Audio): bs2b-ladspa = Crossfeed. The Equalizer
+	# runs in CamillaDSP (Phase 1c).
+	bs2b-ladspa
 	sqlite3
 	avahi-daemon
 	python3 python3-pip
@@ -459,12 +457,11 @@ fs_supported ntfs  || FS_PKGS+=(ntfs-3g)
 [ ${#FS_PKGS[@]} -gt 0 ] && log "Kernel lacks FS driver(s); adding userspace: ${FS_PKGS[*]}" \
 	|| log "Kernel provides vfat/exfat; no userspace FS driver needed (ntfs via ntfs-3g if present)"
 
-# Drop already-held packages from this list. We build+hold mpd/caps/squeezelite
-# (Phases 1e/1f/1i); naming them on a re-run is fatal - `apt-get install -y`
+# Drop already-held packages from this list. We build+hold mpd/squeezelite
+# (Phases 1f/1i); naming them on a re-run is fatal - `apt-get install -y`
 # aborts with "Held packages were changed..." as soon as the repo offers what apt
-# deems newer (an arm64 binNMU caps 0.9.26-1+b1 outranks our 0.9.26-1moode1).
-# --allow-change-held-packages is NOT the fix: it would swap the moode-patched
-# build for stock, losing EqFA12p/selective-resample. On a fresh install nothing
+# deems newer. --allow-change-held-packages is NOT the fix: it would swap the
+# moode-patched build for stock, losing selective-resample. On a fresh install nothing
 # is held, so the stock fallbacks install and the build phases upgrade+hold them.
 _held="$(apt-mark showhold 2>/dev/null || true)"
 _inst=()
@@ -710,48 +707,6 @@ if dpkg-query -W -f='${Status}' cargo 2>/dev/null | grep -q 'ok installed'; then
 		$(dpkg-query -f '${Package}\n' -W 'libstd-rust-1*' 2>/dev/null) >/dev/null 2>&1 \
 		&& log "Removed Debian's cargo/rustc so the pinned toolchain wins on PATH" \
 		|| warn "Could not remove Debian's cargo/rustc (renderer builds may pick rustc 1.85)"
-fi
-
-#----------------------------------------------------------------------------#
-# Phase 1e - caps with 12-band parametric EQ (eqfa12p)
-#----------------------------------------------------------------------------#
-# The Parametric EQ uses LADSPA EqFA12p (id 2611), a 12-band extension of CAPS'
-# EqFA4p absent from Debian's stock `caps`: without it the eqfa12p ALSA device
-# fails to load and MPD errors `_audioout: No such file or directory`. Rebuild
-# Debian's caps source with moOde's pkgbuild patch (their recipe, minus the
-# Pi-only cloudsmith plumbing) to reach the Pi's held caps=0.9.26-1moode1. On
-# failure stock caps stays, so only the Parametric EQ is lost. Not arch-gated.
-
-log "Phase 1e: caps with 12-band parametric EQ (eqfa12p)"
-
-CAPS_MOODE_VER="0.9.26-1moode1"
-if ! dpkg_ver_is caps "$CAPS_MOODE_VER"; then
-	apt-mark unhold caps >/dev/null 2>&1 || true   # let apt re-install over a held older build on a version bump
-	# debhelper is a declared build-dep and is NOT pulled in by build-essential/
-	# devscripts: absent on a fresh Armbian arm64, the build aborted at
-	# `dpkg-checkbuilddeps` and left stock caps (no EqFA12p). List it explicitly.
-	$APT_INSTALL build-essential dpkg-dev debhelper devscripts fakeroot ladspa-sdk quilt
-	CAPS_BLD="$(mktemp -d)"
-	CAPS_PATCH_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/949f6c740e0726469143d8651c99b3bcfcce1553/packages/caps/caps_12band_eqp.patch"
-	CAPS_DSC_URL="http://deb.debian.org/debian/pool/main/c/caps/caps_0.9.26-1.dsc"
-	if ( cd "$CAPS_BLD" \
-			&& dget -qd -u "$CAPS_DSC_URL" \
-			&& dpkg-source -x caps_0.9.26-1.dsc \
-			&& wget -q -O caps_12band_eqp.patch "$CAPS_PATCH_URL" \
-			&& cd caps-0.9.26 \
-			&& patch -p1 < ../caps_12band_eqp.patch \
-			&& DEBEMAIL="moode@moodeaudio.org" DEBFULLNAME="moOde" \
-				dch -b -v "$CAPS_MOODE_VER" -D unstable "Add 12-band eqfa12p parametric EQ (moOde patch)" \
-			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-caps.log" 2>&1 \
-		&& CAPS_DEB="$(ls "$CAPS_BLD"/caps_${CAPS_MOODE_VER}_*.deb 2>/dev/null | head -1)" \
-		&& [ -n "$CAPS_DEB" ] \
-		&& apt-get install -y --allow-downgrades "$CAPS_DEB" >/dev/null 2>&1; then
-		apt-mark hold caps >/dev/null 2>&1 || true
-		log "Built caps $CAPS_MOODE_VER (12-band parametric EQ)"
-	else
-		warn "caps moode build failed (Parametric EQ unavailable; Graphic EQ + crossfeed still work; see $REPO_DIR/build-caps.log)"
-	fi
-	rm -rf "$CAPS_BLD"
 fi
 
 #----------------------------------------------------------------------------#
@@ -1506,18 +1461,7 @@ else
 	warn "moOde ALSA configs (etc/alsa/conf.d) not found; MPD output may fail to start"
 fi
 
-# --- DSP plugin runtime setup (Graphic EQ + Crossfeed) ---
-# Graphic EQ (alsaequal): the plugin persists its 10-band state to
-# /opt/alsaequal/alsaequal.bin, opened READ-WRITE by everyone who opens the EQ
-# device - MPD (user mpd) and the UI's `amixer cset` (root via sudo). A root-owned
-# .bin makes MPD's open fail with "_audioout: Operation not permitted" and kills
-# playback, so create the dir 0777 and pre-seed the .bin 0666: whichever side
-# writes first cannot lock the other out. (The Pi image provides /opt/alsaequal.)
-install -d -m 0777 /opt/alsaequal
-if [ -f /etc/alsa/conf.d/alsaequal.conf ]; then
-	amixer -D alsaequal cset numid=1 66 >/dev/null 2>&1 || true   # creates the .bin
-	[ -f /opt/alsaequal/alsaequal.bin ] && chmod 0666 /opt/alsaequal/alsaequal.bin
-fi
+# --- DSP plugin runtime setup (Crossfeed) ---
 
 # Crossfeed (bs2b): moOde's crossfeed.conf hardcodes the arm64 LADSPA path.
 # Repoint it at THIS host's multiarch dir (a no-op on arm64/Armbian).
@@ -1923,12 +1867,10 @@ unset _ifsrc
 declare -A ETC_KNOWN=()
 while IFS= read -r _p; do [ -n "$_p" ] && ETC_KNOWN["$_p"]=1; done <<'EOF'
 alsa/conf.d/20-bluealsa.overwrite.conf
-alsa/conf.d/alsaequal.conf
 alsa/conf.d/_audioout.conf
 alsa/conf.d/btstream.conf
 alsa/conf.d/camilladsp.overwrite.conf
 alsa/conf.d/crossfeed.conf
-alsa/conf.d/eqfa12p.conf
 alsa/conf.d/invpolarity.conf
 alsa/conf.d/peppy.conf.hide
 alsa/conf.d/_peppyout.conf
@@ -2991,9 +2933,9 @@ fi
 # the Pi-hardware ones (I2S overlays, 99-vc4.conf).
 EXPECTED_CONF=(
 	/etc/alsa/conf.d/_audioout.conf /etc/alsa/conf.d/_peppyout.conf
-	/etc/alsa/conf.d/_sndaloop.conf /etc/alsa/conf.d/alsaequal.conf
+	/etc/alsa/conf.d/_sndaloop.conf
 	/etc/alsa/conf.d/btstream.conf /etc/alsa/conf.d/crossfeed.conf
-	/etc/alsa/conf.d/eqfa12p.conf /etc/alsa/conf.d/invpolarity.conf
+	/etc/alsa/conf.d/invpolarity.conf
 	/etc/alsa/conf.d/trx_send.conf
 	/etc/avahi/services/moode.service /etc/avahi/services/samba.service
 	/etc/deezer/deezer.toml /etc/squeezelite.conf

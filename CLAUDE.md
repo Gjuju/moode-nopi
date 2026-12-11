@@ -52,8 +52,8 @@ working unchanged on a real Raspberry Pi.
 ## Project structure
 
 - `install.sh` — **the** central additive installer. Organised in phases:
-  Phase 1 packages, 1b helper bins, 1c CamillaDSP, 1d pleezer+cargo-deb, 1e caps
-  (Parametric EQ), 1f mpd (selective resample), 2 deploy web app, 3/3b configs,
+  Phase 1 packages, 1b helper bins, 1c CamillaDSP, 1d pleezer+cargo-deb,
+  1f mpd (selective resample), 2 deploy web app, 3/3b configs,
   5 perms, 5b music storage, 5c on-demand renderers, 6 worker/devmon units,
   7 enable/disable services. Flags at top: `INSTALL_BLUETOOTH/AIRPLAY/UPNP/...`.
   Re-runnable; `--reset-db` recreates the DB. Reads from `build/dist/`.
@@ -64,8 +64,8 @@ working unchanged on a real Raspberry Pi.
     ALWAYS root), `submitJob()`.
   - `www/inc/mpd.php` — generates `mpd.conf`. `www/inc/cdsp.php` — CamillaDSP.
     `www/inc/renderer.php` — start/stop BT/Squeezelite/etc. services.
-- `etc/alsa/conf.d/` — the ALSA plugin chain (`_audioout`, camilladsp, alsaequal,
-  eqfa12p, crossfeed, bluealsa…). `*.overwrite.*` = files deployed with the
+- `etc/alsa/conf.d/` — the ALSA plugin chain (`_audioout`, camilladsp,
+  crossfeed, bluealsa…). `*.overwrite.*` = files deployed with the
   `.overwrite` stripped to replace a stock package's config/unit.
 - `build/dist/` — gulp output (gitignored); what `install.sh` deploys.
 - `var/local/www/db/moode-sqlite3.db.sql` — the config DB schema.
@@ -133,9 +133,9 @@ working unchanged on a real Raspberry Pi.
 - `dget <dsc>` auto-extracts → use `dget -qd` when you also call `dpkg-source -x`.
 - Installing a moOde `.deb` with `apt install` prompts on conffiles (mpd.conf) and
   half-configures → `dpkg -i --force-confold`, then re-`apt-mark hold`.
-- Features needing moOde's **patched** binaries: Parametric EQ (`EqFA12p` in
-  caps), MPD "Selective resampling" (`selective_resample_mode`). Stock binaries
-  reject these and the component fails (MPD won't start → "Socket open failed").
+- Features needing moOde's **patched** binaries: MPD "Selective resampling"
+  (`selective_resample_mode`). Stock mpd rejects it and fails (MPD won't start →
+  "Socket open failed"). The Equalizer runs in CamillaDSP (no more caps build).
 - After `--reset-db`, audio config resets to **Pi defaults** (HDMI/vc4hdmi) — pick
   the real output in Configure > Audio. A DAC with no hardware volume control
   needs MPD volume = Software (else the volknob reads 0).

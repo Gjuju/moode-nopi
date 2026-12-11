@@ -33,7 +33,7 @@ there is a single codebase, kept rebaseable on upstream moOde.
 
   - install.sh — an additive installer that builds and configures the moOde
     stack on a running Debian/Armbian system (audio binaries built on-device for
-    parity: mpd selective-resample, caps eqfa12p, CamillaDSP, pleezer, peppyalsa,
+    parity: mpd selective-resample, CamillaDSP, pleezer, peppyalsa,
     and alsa-lib carrying the PCM meter scope patches submitted upstream as
     alsa-project/alsa-lib #516 and #517, mirroring moOde's own build recipe).
   - Runtime platform detection via isPi(); minimal, isPi()-guarded edits to

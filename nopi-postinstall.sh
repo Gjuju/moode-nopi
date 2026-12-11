@@ -37,6 +37,7 @@ NOPI_PI_STEPS=(
 	r1038-source-ctl-rename
 	r1038-spotify-svc-off
 	r1038-radio-orphans
+	r1039-eq-migrate
 )
 
 # Upstream import_stations(), update mode
@@ -196,6 +197,22 @@ pi_r1038_radio_orphans() {
 			"/var/local/www/imagesw/radio-logos/thumbs/$_n".* "/var/local/www/imagesw/radio-logos/thumbs/${_n}_sm".* \
 			"/var/lib/mpd/music/RADIO/$_n".pls
 	done
+}
+
+# r1039: the CAPS Graphic and Parametric EQ curves move to the Equalizer
+# (cfg_eq), as the pkgbuild postinstall block sent with the moOde PR. Runs before
+# the Phase 4 schema realign, so cfg_eq is created here first when missing.
+pi_r1039_eq_migrate() {
+	if [ -z "$(sqlite3 "$SQLDB" "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cfg_eq'")" ]; then
+		{
+			echo "BEGIN;"
+			grep "^CREATE TABLE cfg_eq (" "$SQLDB_SCHEMA"
+			grep "^INSERT INTO cfg_eq " "$SQLDB_SCHEMA"
+			echo "COMMIT;"
+		} | sqlite3 -bail "$SQLDB" >/dev/null 2>&1 || return 1
+	fi
+	php /var/www/util/eq-migrate.php >/dev/null 2>&1 || return 1
+	rm -f /etc/alsa/conf.d/alsaequal.conf /etc/alsa/conf.d/eqfa12p.conf
 }
 
 #------------------------------------------------------------------------------#
