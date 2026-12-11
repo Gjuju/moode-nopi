@@ -483,6 +483,14 @@ jQuery(document).ready(function($){ 'use strict';
 		}
 
 		var EQ_RANGE = 24;
+		// Gain range of a fader: bands +-24 dB, output -48 to +24 dB
+		var eqLimits = function(key) {
+			return key === 'output' ? [-48, 24] : [-EQ_RANGE, EQ_RANGE];
+		};
+		var eqPos = function(key, gain) {
+			var lim = eqLimits(key);
+			return (gain - lim[0]) / (lim[1] - lim[0]);
+		};
 		var eqPlot = function() {
 			var W = Math.max(300, Math.round($('#eq-plot').width())), H = Math.round($('#eq-plot').height()) || 160;
 			var L = 32, R = 6, T = 8, B = 18, total = [], max = -99, min = 99;
@@ -492,8 +500,8 @@ jQuery(document).ready(function($){ 'use strict';
 				min = Math.min(min, db);
 				total.push(db);
 			});
-			// Symmetric scale, +-24 dB at least, widened by 12 dB steps to show the whole curve
-			var range = Math.max(EQ_RANGE, Math.ceil(Math.max(max, -min) / 12) * 12), step = range > EQ_RANGE ? 12 : 6;
+			// Symmetric scale, +-24 dB at least, widened by 6 dB steps to show the whole curve
+			var range = Math.max(EQ_RANGE, Math.ceil(Math.max(max, -min) / 6) * 6), step = 6;
 			var x = function(f) { return L + (W - L - R) * Math.log(f / 20) / Math.log(1000); };
 			var y = function(db) { return T + (H - T - B) * (range - db) / (2 * range); };
 			var svg = '';
@@ -505,7 +513,7 @@ jQuery(document).ready(function($){ 'use strict';
 			});
 			for (var db = -range; db <= range; db += step) {
 				svg += '<line class="' + (db == 0 ? 'eq-zero' : 'eq-grid') + '" x1="' + L + '" y1="' + y(db) + '" x2="' + (W - R) + '" y2="' + y(db) + '"/>';
-				if (db % (2 * step) == 0) {
+				if (db % 12 == 0 || Math.abs(db) == range) {
 					svg += '<text class="eq-grid-label" x="' + (L - 4) + '" y="' + (y(db) + 3) + '" text-anchor="end">' + (db > 0 ? '+' : '') + db + '</text>';
 				}
 			}
@@ -523,7 +531,7 @@ jQuery(document).ready(function($){ 'use strict';
 			svg += '<text class="eq-max' + (clip ? ' eq-clip' : '') + '" x="' + (W - R - 4) + '" y="' + (T + 12) + '" text-anchor="end">Max ' +
 				(max > 0 ? '+' : '') + max.toFixed(1) + ' dB' + (clip ? ' - may clip' : '') + '</text>';
 			$('#eq-plot').attr('viewBox', '0 0 ' + W + ' ' + H).html(svg);
-			var suggested = Math.round((eqDraft.gain - Math.ceil(max * 10) / 10) * 10) / 10;
+			var suggested = Math.max(-48, Math.round((eqDraft.gain - Math.ceil(max * 10) / 10) * 10) / 10);
 			$('#btn-eq-use-gain').toggleClass('hide', !clip).data('gain', suggested).text('Output gain ' + suggested.toFixed(1) + ' dB');
 		};
 
@@ -531,10 +539,12 @@ jQuery(document).ready(function($){ 'use strict';
 			return band.type == 'Tilt' ? 'Tilt' : (band.freq >= 1000 ? +(band.freq / 1000).toFixed(1) + 'k' : Math.round(band.freq));
 		};
 		var eqFaderHtml = function(key, gain, label, cls, aria) {
+			var lim = eqLimits(key);
 			return '<div class="eq-fader eq-slider' + cls + '" data-band="' + key + '">' +
 				'<div class="eq-fader-value">' + gain.toFixed(1) + '</div>' +
-				'<div class="eq-fader-track" role="slider" tabindex="0" aria-label="' + aria + '" aria-valuemin="-24" aria-valuemax="24" aria-valuenow="' + gain + '">' +
-				'<div class="eq-fader-thumb" style="--pos:' + ((gain + EQ_RANGE) / (2 * EQ_RANGE)) + '"></div></div>' +
+				'<div class="eq-fader-track" role="slider" tabindex="0" aria-label="' + aria + '" aria-valuemin="' + lim[0] + '" aria-valuemax="' + lim[1] +
+				'" aria-valuenow="' + gain + '" style="--zero:' + eqPos(key, 0) + '">' +
+				'<div class="eq-fader-thumb" style="--pos:' + eqPos(key, gain) + '"></div></div>' +
 				'<div class="eq-fader-freq">' + label + '</div></div>';
 		};
 		var eqFaders = function() {
@@ -595,7 +605,8 @@ jQuery(document).ready(function($){ 'use strict';
 			}
 		};
 		var eqSetGain = function(fader, gain) {
-			gain = Math.round(eqNum(gain, -EQ_RANGE, EQ_RANGE) * 10) / 10;
+			var lim = eqLimits(fader.data('band'));
+			gain = Math.round(eqNum(gain, lim[0], lim[1]) * 10) / 10;
 			if (fader.data('band') === 'output') {
 				eqDraft.gain = gain;
 			} else {
@@ -604,7 +615,7 @@ jQuery(document).ready(function($){ 'use strict';
 			}
 			fader.find('.eq-fader-value').text(gain.toFixed(1));
 			fader.find('.eq-fader-track').attr('aria-valuenow', gain);
-			fader.find('.eq-fader-thumb')[0].style.setProperty('--pos', (gain + EQ_RANGE) / (2 * EQ_RANGE));
+			fader.find('.eq-fader-thumb')[0].style.setProperty('--pos', eqPos(fader.data('band'), gain));
 			eqChanged(false);
 			eqEditor();
 		};
@@ -660,7 +671,8 @@ jQuery(document).ready(function($){ 'use strict';
 				return;
 			}
 			// The full range takes twice the track on a touch screen, Shift is ten times finer
-			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * 2 * EQ_RANGE / (e.pointerType == 'mouse' ? 1 : 2) / (e.shiftKey ? 10 : 1));
+			var lim = eqLimits(eqDrag.fader.data('band'));
+			eqSetGain(eqDrag.fader, eqDrag.start + dy / eqDrag.px * (lim[1] - lim[0]) / (e.pointerType == 'mouse' ? 1 : 2) / (e.shiftKey ? 10 : 1));
 		});
 		$('#eq-faders').on('pointerup pointercancel', '.eq-fader', function() {
 			eqDrag = null;

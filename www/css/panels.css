@@ -853,7 +853,7 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 .eq-fader-value, .eq-fader-freq {opacity:.6;}
 .eq-fader-selected .eq-fader-value, .eq-fader-selected .eq-fader-freq {opacity:1;color:var(--accentxts);}
 .eq-fader-track {--thumb:16px;position:relative;width:6px;height:9em;margin:.75em 0;border-radius:3px;background:var(--trackfill);outline:none;}
-.eq-fader-track::before {content:'';position:absolute;left:-5px;right:-5px;top:50%;border-top:1px solid rgba(255,255,255,.35);}
+.eq-fader-track::before {content:'';position:absolute;left:-5px;right:-5px;bottom:calc(var(--zero) * (100% - var(--thumb)) + var(--thumb) / 2);border-top:1px solid rgba(255,255,255,.35);}
 .eq-fader-thumb {position:absolute;left:50%;bottom:calc(var(--pos) * (100% - var(--thumb)) + var(--thumb) / 2);width:var(--thumb);height:var(--thumb);border-radius:50%;background:#ddd;transform:translate(-50%,50%);}
 .eq-fader-selected .eq-fader-thumb {background:var(--accentxts);}
 .eq-fader-track:focus-visible .eq-fader-thumb {box-shadow:0 0 0 2px #fff;}
