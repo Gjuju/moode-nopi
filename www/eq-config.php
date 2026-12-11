@@ -23,8 +23,18 @@ if (!empty($_POST)) {
 chkVariables($_POST);
 
 $eq = new Eq($dbh);
+$canSwitch = !Eq::ctlDisabled();
+if (isset($_POST['update_eq']) && $canSwitch) {
+	$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
+	$eq->selectCurve(intval($_POST['eq']), $cdsp);
+	unset($cdsp);
+}
+
+// The curve shown: the one in use while the Equalizer is on, else the one being edited or the last one used
 $curves = $eq->getCurves();
-if (isset($_POST['curve_id']) && isset($curves[intval($_POST['curve_id'])])) {
+if (Eq::isActive()) {
+	$curveId = $eq->getActiveId();
+} else if (isset($_POST['curve_id']) && isset($curves[intval($_POST['curve_id'])])) {
 	$curveId = intval($_POST['curve_id']);
 } else if (isset($_GET['curve']) && isset($curves[intval($_GET['curve'])])) {
 	$curveId = intval($_GET['curve']);
@@ -59,6 +69,14 @@ if (isset($_POST['save']) && $_POST['save'] == '1' && is_array($postedSettings))
 			}
 		}
 		$curveId = $eq->newCurve($newName, $settings);
+		// Keep editing the new curve, and hear it when the Equalizer is on
+		if (Eq::isActive()) {
+			$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
+			$eq->selectCurve($curveId, $cdsp);
+			unset($cdsp);
+		} else {
+			$eq->setActive($curveId);
+		}
 		$_SESSION['notify']['title'] = NOTIFY_TITLE_INFO;
 		$_SESSION['notify']['msg'] = 'Curve created.';
 	}
@@ -77,19 +95,27 @@ $curves = $eq->getCurves();
 $curve = $eq->getCurve($curveId);
 $isActiveCurve = Eq::isActive() && $curveId == $eq->getActiveId();
 
-foreach ($curves as $id => $name) {
-	$selected = ($id == $curveId) ? 'selected' : '';
+// Like Audio Config, the list turns the Equalizer on with a curve or off; when it cannot be turned on it only picks the curve to edit
+$curveList = $canSwitch ? array(0 => 'Off') + $curves : $curves;
+$curveSelected = $canSwitch && !Eq::isActive() ? 0 : $curveId;
+foreach ($curveList as $id => $name) {
+	$selected = ($id == $curveSelected) ? 'selected' : '';
 	$_select['curve'] .= sprintf("<option value=\"%s\" %s>%s</option>\n", $id, $selected, htmlspecialchars($name, ENT_QUOTES));
 }
+$_curve_switch = $canSwitch ? '1' : '0';
 $_curve_id = $curveId;
 $_curve_name = htmlspecialchars($curve['name'], ENT_QUOTES);
 $_curve_settings = htmlspecialchars(json_encode(array('gain' => $curve['gain'], 'bands' => $curve['bands'])), ENT_QUOTES);
 $_curve_live = $isActiveCurve ? '1' : '0';
-$_live_msg = $isActiveCurve ?
-	'This is the active curve: changes are heard while playing. Save keeps them, Revert goes back to the saved curve.' :
-	'This curve is not the active one: select it in Audio Config to hear it. Save keeps the changes.';
+if ($isActiveCurve) {
+	$_live_msg = 'The Equalizer is on with this curve: changes are heard while playing. Save keeps them, Revert goes back to the saved curve.';
+} else if ($canSwitch) {
+	$_live_msg = 'The Equalizer is off. Editing ' . $_curve_name . ': pick a curve in the list to turn the Equalizer on and hear it.';
+} else {
+	$_live_msg = 'The Equalizer cannot be turned on while another DSP or CamillaDSP config is in use (see Audio Config). Curves can be edited, not heard.';
+}
 $_disable_remove = ($isActiveCurve || count($curves) < 2) ? 'disabled' : '';
-$_disable_remove_msg = $isActiveCurve ? 'The active curve cannot be removed.' : '';
+$_disable_remove_msg = $isActiveCurve ? 'Turn the Equalizer off to remove the curve it uses.' : '';
 foreach (Eq::BAND_TYPES as $type) {
 	$_select['band_type'] .= sprintf("<option value=\"%s\">%s</option>\n", $type, $type);
 }

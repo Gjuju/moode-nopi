@@ -326,16 +326,7 @@ if (isset($_POST['update_cdsp_mode']) && $_POST['cdsp_mode'] != $_SESSION['camil
 // Equalizer
 $eq = new Eq($dbh);
 if (isset($_POST['update_eq'])) {
-	$newCurve = intval($_POST['eq']);
-	if ($newCurve != (Eq::isActive() ? $eq->getActiveId() : 0)) {
-		$currentMode = $_SESSION['camilladsp'];
-		$newMode = $newCurve == 0 ? 'off' : Eq::CONFIG_FILE;
-		if ($newCurve != 0) {
-			$eq->setActive($newCurve);
-		}
-		phpSession('write', 'camilladsp', $newMode);
-		$cdsp->activateConfig($newMode, $currentMode);
-	}
+	$eq->selectCurve(intval($_POST['eq']), $cdsp);
 }
 
 phpSession('close');
@@ -527,25 +518,12 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 	$_crossfeed_ctl_disabled =   ($_SESSION['invert_polarity'] != '0' || $_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
 	$_eqfa12p_ctl_disabled =     (allowDspInAlsaChain() == false || $_SESSION['alsaequal'] != 'Off' || $_SESSION['invert_polarity'] != '0' || $_SESSION['crossfeed'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
 	$_alsaequal_ctl_disabled =   (allowDspInAlsaChain() == false || $_SESSION['eqfa12p'] != 'Off'   || $_SESSION['invert_polarity'] != '0' || $_SESSION['crossfeed'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
-	// CamillaDSP can only be used on 64-bit capable ARM7
-	// The test below is a Pi-model whitelist, so off-Pi it can only ever fail: a non-Pi
-	// session carries pi_modelnum=0 / pi_type=PC and the selector stays disabled forever.
-	// Off-Pi, test what the whitelist stands for instead - a 64-bit capable CPU. Pi
-	// behaviour is untouched.
-	if (
-		(!isPi() && is64BitCapable()) ||
-		$_SESSION['pi_modelnum'] > 2 ||
-		$_SESSION['pi_type'] == 'Zero 2 W' ||
-		$_SESSION['hdwrrev'] == 'Allo USBridge SIG [CM3+ Lite 1GB v1.0]' ||
-		$_SESSION['hdwrrev'] == 'Pi-2B 1.2 1GB'
-	) {
+	if (CamillaDsp::isSupported()) {
 		$_cdsp_mode_ctl_disabled = ($_SESSION['invert_polarity'] != '0' || $_SESSION['crossfeed'] != 'Off' || $_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off') ? 'disabled' : '';
 	} else {
 		$_cdsp_mode_ctl_disabled = 'disabled';
 	}
-	// Equalizer: a CamillaDSP config, so it needs CamillaDSP and excludes the other configs
-	$_eq_ctl_disabled = ($_cdsp_mode_ctl_disabled == 'disabled' || allowDspInAlsaChain() == false ||
-		($_SESSION['camilladsp'] != 'off' && !Eq::isActive())) ? 'disabled' : '';
+	$_eq_ctl_disabled = Eq::ctlDisabled() ? 'disabled' : '';
 	if (Eq::isActive()) {
 		$_cdsp_mode_ctl_disabled = 'disabled';
 	}

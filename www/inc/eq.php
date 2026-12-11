@@ -6,6 +6,7 @@
 */
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/peripheral.php';
 require_once __DIR__ . '/sql.php';
 
 // Equalizer curves run by CamillaDSP, stored in cfg_eq as JSON:
@@ -22,6 +23,33 @@ class Eq {
 
 	static function isActive() {
 		return $_SESSION['camilladsp'] == self::CONFIG_FILE;
+	}
+
+	// The Equalizer is a CamillaDSP config: it needs CamillaDSP and excludes the other DSPs and configs
+	static function ctlDisabled() {
+		if ($_SESSION['multiroom_tx'] != 'Off' || $_SESSION['multiroom_rx'] == 'On') {
+			return true;
+		}
+		if (self::isActive()) {
+			return false;
+		}
+		return !CamillaDsp::isSupported() || allowDspInAlsaChain() == false || $_SESSION['camilladsp'] != 'off' ||
+			$_SESSION['invert_polarity'] != '0' || $_SESSION['crossfeed'] != 'Off' ||
+			$_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off';
+	}
+
+	// Turn the Equalizer on with a curve, or off with 0 (session open)
+	function selectCurve($newCurve, $cdsp) {
+		if ($newCurve == (self::isActive() ? $this->getActiveId() : 0)) {
+			return;
+		}
+		$currentMode = $_SESSION['camilladsp'];
+		$newMode = $newCurve == 0 ? 'off' : self::CONFIG_FILE;
+		if ($newCurve != 0) {
+			$this->setActive($newCurve);
+		}
+		phpSession('write', 'camilladsp', $newMode);
+		$cdsp->activateConfig($newMode, $currentMode);
 	}
 
 	// id => name

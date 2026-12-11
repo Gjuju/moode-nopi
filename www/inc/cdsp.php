@@ -100,6 +100,17 @@ class CamillaDsp {
     /**
      * Set in the alsa_cdsp config the camilladsp config file to use
      */
+    // CamillaDSP can only be used on 64-bit capable ARM7
+    // The Pi-model whitelist can only ever fail off-Pi (pi_modelnum=0 / pi_type=PC), so off-Pi
+    // test what it stands for instead - a 64-bit capable CPU. Pi behaviour is untouched.
+    static function isSupported() {
+        return (!isPi() && is64BitCapable()) ||
+            $_SESSION['pi_modelnum'] > 2 ||
+            $_SESSION['pi_type'] == 'Zero 2 W' ||
+            $_SESSION['hdwrrev'] == 'Allo USBridge SIG [CM3+ Lite 1GB v1.0]' ||
+            $_SESSION['hdwrrev'] == 'Pi-2B 1.2 1GB';
+    }
+
     function selectConfig($configName) {
         if ($configName != 'custom' && $configName != 'off' && $configName != '') {
             if ($configName == '__quick_convolution__.yml') {

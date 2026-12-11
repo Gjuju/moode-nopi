@@ -25,47 +25,38 @@
 		<p class="sub-legend">$_live_msg</p>
 
 		<div class="control-group">
-			<select id="eq-curve-id" class="config-select-large">
+			<select id="eq-curve-id" class="config-select-large" name="eq" data-switch="$_curve_switch">
 				$_select[curve]
 			</select>
+			<button id="btn-eq-switch" class="hide" type="submit" name="update_eq" value="1"></button>
 			<span id="eq-unsaved" class="config-btn-after hide">Unsaved changes</span>
 		</div>
 
 		<div id="eq-editor" data-live="$_curve_live" data-curve-id="$_curve_id">
-			<svg id="eq-plot" viewBox="0 0 600 180" aria-label="Frequency response"></svg>
-			<div id="eq-headroom" class="eq-label"></div>
+			<svg id="eq-plot" aria-label="Frequency response"></svg>
 			<div id="eq-faders"></div>
 
 			<div id="eq-band-editor">
-				<div class="control-group">
-					<label class="control-label" for="eq-band-type">Band <span id="eq-band-number"></span></label>
-					<div class="controls">
-						<select id="eq-band-type" class="config-select-large">
+				<div class="eq-band-fields">
+					<label class="eq-band-field">Band <span id="eq-band-number"></span>
+						<select id="eq-band-type">
 							$_select[band_type]
 						</select>
-					</div>
+					</label>
+					<label class="eq-band-field eq-band-freq">Frequency (Hz)
+						<input id="eq-band-freq" type="number" min="10" max="20000" step="1">
+					</label>
+					<label class="eq-band-field eq-band-q">Q
+						<input id="eq-band-q" type="number" min="0.1" max="10" step="0.01">
+					</label>
+					<label class="eq-band-field eq-band-gain">Gain (dB)
+						<input id="eq-band-gain" type="number" min="-24" max="24" step="0.1">
+					</label>
 				</div>
-				<div class="control-group eq-band-freq">
-					<label class="control-label" for="eq-band-freq">Frequency (Hz)</label>
-					<div class="controls">
-						<input id="eq-band-freq" class="config-input-large" type="number" min="10" max="20000" step="1">
-					</div>
-				</div>
-				<div class="control-group eq-band-q">
-					<label class="control-label" for="eq-band-q">Q</label>
-					<div class="controls">
-						<input id="eq-band-q" class="config-input-large" type="number" min="0.1" max="10" step="0.01">
-					</div>
-				</div>
-				<div class="control-group">
-					<label class="control-label" for="eq-band-gain">Gain (dB)</label>
-					<div class="controls">
-						<input id="eq-band-gain" class="config-input-large" type="number" min="-24" max="24" step="0.1">
-					</div>
-				</div>
-				<div class="controls">
-					<button id="btn-eq-remove-band" class="btn btn-medium btn-primary config-btn" type="button">Remove band</button>
-					<button id="btn-eq-add-band" class="btn btn-medium btn-primary config-btn" type="button">Add band</button>
+				<div class="eq-band-actions">
+					<button id="btn-eq-remove-band" class="btn btn-medium btn-primary" type="button">Remove band</button>
+					<button id="btn-eq-add-band" class="btn btn-medium btn-primary" type="button">Add band</button>
+					<button id="btn-eq-use-gain" class="btn btn-medium btn-primary hide" type="button"></button>
 				</div>
 			</div>
 		</div>
