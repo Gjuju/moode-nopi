@@ -15,28 +15,28 @@
 		<input type="hidden" class="eq-curve-settings" name="curve_settings" value="$_curve_settings">
 
 		<legend>Curve
-			<a href="#rm-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">Remove</button></a>
-			<a href="#clone-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">Clone</button></a>
-			<a href="#new-curve" data-toggle="modal"><button class="legend-config btn btn-medium btn-primary">New</button></a>
+			<a href="#rm-curve" data-toggle="modal" class="$_on_hide"><button class="legend-config btn btn-medium btn-primary">Remove</button></a>
+			<a href="#clone-curve" data-toggle="modal" class="$_on_hide"><button class="legend-config btn btn-medium btn-primary">Clone</button></a>
+			<a href="#new-curve" data-toggle="modal" class="$_new_hide"><button class="legend-config btn btn-medium btn-primary">New</button></a>
 		</legend>
 
 		<p class="sub-legend">$_live_msg</p>
 
 		<div class="control-group">
-			<select id="eq-curve-id" class="config-select-large" name="eq" data-switch="$_curve_switch">
+			<select id="eq-curve-id" class="config-select-large" name="eq" $_curve_list_disabled>
 				$_select[curve]
 			</select>
 			<button id="btn-eq-switch" class="hide" type="submit" name="update_eq" value="1"></button>
-			<button id="btn-eq-save" class="btn btn-medium btn-primary config-btn btn-submit" type="submit" name="save" value="1" disabled>Save</button>
-			<button id="btn-eq-revert" class="btn btn-medium btn-primary config-btn" type="button" disabled>Revert</button>
+			<button id="btn-eq-save" class="btn btn-medium btn-primary config-btn btn-submit $_on_hide" type="submit" name="save" value="1" disabled>Save</button>
+			<button id="btn-eq-revert" class="btn btn-medium btn-primary config-btn $_on_hide" type="button" disabled>Revert</button>
 			<span id="eq-unsaved" class="config-btn-after hide">Unsaved changes</span>
 		</div>
 
 		<div id="eq-editor" data-live="$_curve_live" data-curve-id="$_curve_id">
 			<svg id="eq-plot" aria-label="Frequency response"></svg>
-			<div id="eq-faders"></div>
+			<div id="eq-faders" class="$_on_hide"></div>
 
-			<div id="eq-band-editor">
+			<div id="eq-band-editor" class="$_on_hide">
 				<div class="eq-band-fields eq-band-only">
 					<div class="eq-band-field">
 						<label for="eq-band-type">Band <span id="eq-band-number"></span></label>
@@ -71,7 +71,7 @@
 						</div>
 					</div>
 					<div class="eq-band-field eq-out-suggest hide">
-						<label for="btn-eq-use-gain">May clip, suggested (dB)</label>
+						<label for="btn-eq-use-gain">Suggested (dB)</label>
 						<button id="btn-eq-use-gain" class="btn btn-medium btn-primary" type="button"></button>
 					</div>
 				</div>
@@ -97,7 +97,7 @@
 		<div class="modal-body txtmid">
 			<h4>$_curve_name</h4>
 			<span class="config-help-static">
-				$_disable_remove_msg
+				The Equalizer is turned off.
 			</span>
 		</div>
 		<div class="modal-footer">

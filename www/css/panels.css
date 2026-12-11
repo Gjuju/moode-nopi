@@ -845,6 +845,7 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 #eq-plot .eq-curve {fill:none;stroke:var(--accentxts);stroke-width:1.5;stroke-linejoin:round;}
 #eq-plot .eq-dot {fill:var(--accentxts);}
 #eq-faders {display:flex;gap:.25em;overflow-x:auto;padding:.75em 0 .25em;}
+#eq-faders.hide {display:none;}
 #eq-faders .eq-fader:first-child {margin-left:auto;}
 #eq-faders .eq-fader:last-child {margin-right:auto;}
 .eq-fader {flex:0 0 3em;display:flex;flex-direction:column;align-items:center;padding:.25em 0;border:1px solid transparent;border-radius:4px;font-size:.85em;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;}

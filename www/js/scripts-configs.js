@@ -528,8 +528,10 @@ jQuery(document).ready(function($){ 'use strict';
 			}
 			// Highest level of the curve (bands + output gain): above 0 dB a full-scale signal at that frequency clips
 			var clip = max > 0.05;
-			svg += '<text class="eq-max' + (clip ? ' eq-clip' : '') + '" x="' + (W - R - 4) + '" y="' + (T + 12) + '" text-anchor="end">Max ' +
-				(max > 0 ? '+' : '') + max.toFixed(1) + ' dB' + (clip ? ' - may clip' : '') + '</text>';
+			if (eqLive) {
+				svg += '<text class="eq-max' + (clip ? ' eq-clip' : '') + '" x="' + (W - R - 4) + '" y="' + (T + 12) + '" text-anchor="end">Max ' +
+					(max > 0 ? '+' : '') + max.toFixed(1) + ' dB</text>';
+			}
 			$('#eq-plot').attr('viewBox', '0 0 ' + W + ' ' + H).html(svg);
 			var suggested = Math.max(-48, Math.round((eqDraft.gain - Math.ceil(max * 10) / 10) * 10) / 10);
 			$('.eq-out-suggest').toggleClass('hide', !clip);
@@ -820,11 +822,7 @@ jQuery(document).ready(function($){ 'use strict';
 		$('#eq-curve-id').change(function() {
 			var list = $(this);
 			eqConfirm(function() {
-				if (list.data('switch') == 1) {
-					$('#btn-eq-switch').click();
-				} else {
-					location.assign('/eq-config.php?curve=' + list.val());
-				}
+				$('#btn-eq-switch').click();
 			});
 		});
 		// Leaving with unsaved changes: back to the saved curve
