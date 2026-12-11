@@ -485,7 +485,7 @@ jQuery(document).ready(function($){ 'use strict';
 		var EQ_RANGE = 24;
 		var eqPlot = function() {
 			var W = Math.max(300, Math.round($('#eq-plot').width())), H = Math.round($('#eq-plot').height()) || 160;
-			var L = 30, R = 6, T = 8, B = 16, total = [], max = -99;
+			var L = 32, R = 6, T = 8, B = 18, total = [], max = -99;
 			eqFreqs.forEach(function(f) {
 				var db = eqResponse(eqDraft.bands, f) + eqDraft.gain;
 				max = Math.max(max, db);
@@ -497,7 +497,7 @@ jQuery(document).ready(function($){ 'use strict';
 			[20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function(f) {
 				svg += '<line class="eq-grid" x1="' + x(f) + '" y1="' + T + '" x2="' + x(f) + '" y2="' + (H - B) + '"/>';
 				if (f > 20 && f < 20000) {
-					svg += '<text class="eq-grid-label" x="' + x(f) + '" y="' + (H - 4) + '" text-anchor="middle">' + (f < 1000 ? f : f / 1000 + 'k') + '</text>';
+					svg += '<text class="eq-grid-label" x="' + x(f) + '" y="' + (H - 5) + '" text-anchor="middle">' + (f < 1000 ? f : f / 1000 + 'k') + '</text>';
 				}
 			});
 			for (var db = -EQ_RANGE; db <= EQ_RANGE; db += 6) {
@@ -506,7 +506,7 @@ jQuery(document).ready(function($){ 'use strict';
 					svg += '<text class="eq-grid-label" x="' + (L - 4) + '" y="' + (y(db) + 3) + '" text-anchor="end">' + (db > 0 ? '+' : '') + db + '</text>';
 				}
 			}
-			svg += '<text class="eq-grid-label" x="' + (L - 4) + '" y="' + (H - 4) + '" text-anchor="end">dB</text>';
+			svg += '<text class="eq-grid-label" x="' + (L + 4) + '" y="' + (T + 12) + '">dB</text>';
 			svg += '<polyline class="eq-curve" points="' + total.map(function(db, i) {
 				return x(eqFreqs[i]).toFixed(1) + ',' + y(db).toFixed(1);
 			}).join(' ') + '"/>';
@@ -531,7 +531,7 @@ jQuery(document).ready(function($){ 'use strict';
 			return '<div class="eq-fader eq-slider' + cls + '" data-band="' + key + '">' +
 				'<div class="eq-fader-value">' + gain.toFixed(1) + '</div>' +
 				'<div class="eq-fader-track" role="slider" tabindex="0" aria-label="' + aria + '" aria-valuemin="-24" aria-valuemax="24" aria-valuenow="' + gain + '">' +
-				'<div class="eq-fader-thumb" style="bottom:' + ((gain + EQ_RANGE) / (2 * EQ_RANGE) * 100) + '%"></div></div>' +
+				'<div class="eq-fader-thumb" style="--pos:' + ((gain + EQ_RANGE) / (2 * EQ_RANGE)) + '"></div></div>' +
 				'<div class="eq-fader-freq">' + label + '</div></div>';
 		};
 		var eqFaders = function() {
@@ -604,7 +604,7 @@ jQuery(document).ready(function($){ 'use strict';
 			}
 			fader.find('.eq-fader-value').text(gain.toFixed(1));
 			fader.find('.eq-fader-track').attr('aria-valuenow', gain);
-			fader.find('.eq-fader-thumb').css('bottom', ((gain + EQ_RANGE) / (2 * EQ_RANGE) * 100) + '%');
+			fader.find('.eq-fader-thumb')[0].style.setProperty('--pos', (gain + EQ_RANGE) / (2 * EQ_RANGE));
 			eqChanged(false);
 			eqEditor();
 		};
