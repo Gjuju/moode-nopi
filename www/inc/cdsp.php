@@ -11,6 +11,7 @@
 
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/audio.php';
+require_once __DIR__ . '/eq.php';
 
 const CDSP_CHECK_VALID = 1;
 const CDSP_CHECK_INVALID = 0;
@@ -103,6 +104,8 @@ class CamillaDsp {
         if ($configName != 'custom' && $configName != 'off' && $configName != '') {
             if ($configName == '__quick_convolution__.yml') {
                 $this->writeQuickConvolutionConfig();
+            } else if ($configName == Eq::CONFIG_FILE) {
+                $this->writeEqualizerConfig();
             }
 
             $configFileName = $this->CAMILLA_CONFIG_DIR . '/configs/' . $configName;
@@ -163,6 +166,31 @@ class CamillaDsp {
 
     function isQuickConvolutionActive() {
         return $this->configFile == '__quick_convolution__.yml';
+    }
+
+    // Generate the Equalizer config from the active curve, with the moOde devices
+    function writeEqualizerConfig() {
+        $eq = new Eq(sqlConnect());
+        $curve = $eq->getCurve($eq->getActiveId());
+        $ymlCfg = yaml_parse_file($this->CAMILLA_CONFIG_DIR . '/__config_template__.yml');
+        $ymlCfg['title'] = 'Equalizer';
+        $ymlCfg['description'] = 'Equalizer curve: ' . ($curve['name'] ?? 'none');
+        $ymlCfg['filters'] = array('mastergain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
+        $names = array('mastergain');
+        foreach ($curve['bands'] ?? array() as $i => $band) {
+            $name = 'band_' . ($i + 1);
+            $ymlCfg['filters'][$name] = array('type' => 'Biquad', 'parameters' => Eq::biquadParameters($band));
+            $names[] = $name;
+        }
+        $ymlCfg['pipeline'] = array(
+            array('type' => 'Filter', 'channels' => array(0), 'names' => $names),
+            array('type' => 'Filter', 'channels' => array(1), 'names' => $names));
+        file_put_contents($this->CAMILLA_CONFIG_DIR . '/configs/' . Eq::CONFIG_FILE, yaml_emit($ymlCfg));
+
+        $configFile = $this->configFile;
+        $this->configFile = Eq::CONFIG_FILE;
+        $this->setPlaybackDevice($_SESSION['cardnum'], $_SESSION['alsa_output_mode']);
+        $this->configFile = $configFile;
     }
 
     function writeQuickConvolutionConfig() {
@@ -278,7 +306,7 @@ class CamillaDsp {
         }
         foreach (glob($this->CAMILLA_CONFIG_DIR . '/configs/*.yml') as $fileName) {
             $fileParts = pathinfo($fileName);
-            if ($fileParts['basename'] != '__quick_convolution__.yml') {
+            if ($fileParts['basename'] != '__quick_convolution__.yml' && $fileParts['basename'] != Eq::CONFIG_FILE) {
                 $configsRest[$fileParts['basename']] = $fileParts['filename'];
             }
         }

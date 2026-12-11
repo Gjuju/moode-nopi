@@ -1,0 +1,99 @@
+<?php
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright 2026 The moOde audio player project / Tim Curtis
+ * Copyright 2026 @Gjuju
+*/
+
+require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/sql.php';
+
+// Equalizer curves run by CamillaDSP, stored in cfg_eq as JSON:
+// {"gain": dB, "bands": [{"type": "Peaking", "freq": Hz, "q": Q, "gain": dB}, ...]}
+class Eq {
+	const CONFIG_FILE = '__equalizer__.yml';
+	const BAND_TYPES = array('Peaking', 'Lowshelf', 'Highshelf', 'LowshelfFO', 'HighshelfFO', 'Tilt');
+
+	private $dbh;
+
+	function __construct($dbh) {
+		$this->dbh = $dbh;
+	}
+
+	static function isActive() {
+		return $_SESSION['camilladsp'] == self::CONFIG_FILE;
+	}
+
+	// id => name
+	function getCurves() {
+		$curves = array();
+		$result = sqlQuery('SELECT id, curve_name FROM cfg_eq ORDER BY id', $this->dbh);
+		if (is_array($result)) {
+			foreach ($result as $row) {
+				$curves[$row['id']] = $row['curve_name'];
+			}
+		}
+		return $curves;
+	}
+
+	function getCurve($id) {
+		$result = sqlQuery('SELECT id, curve_name, settings FROM cfg_eq WHERE id=' . intval($id), $this->dbh);
+		if (!is_array($result)) {
+			return null;
+		}
+		$settings = $this->sanitize(json_decode($result[0]['settings'], true));
+		return array('id' => $result[0]['id'], 'name' => $result[0]['curve_name'],
+			'gain' => $settings['gain'], 'bands' => $settings['bands']);
+	}
+
+	function getActiveId() {
+		$result = sqlQuery('SELECT id FROM cfg_eq WHERE active=1', $this->dbh);
+		return is_array($result) ? intval($result[0]['id']) : 0;
+	}
+
+	function setActive($id) {
+		sqlQuery('UPDATE cfg_eq SET active=0 WHERE active=1', $this->dbh);
+		sqlQuery('UPDATE cfg_eq SET active=1 WHERE id=' . intval($id), $this->dbh);
+	}
+
+	function saveCurve($id, $settings) {
+		$json = json_encode($this->sanitize($settings));
+		sqlQuery("UPDATE cfg_eq SET settings='" . SQLite3::escapeString($json) . "' WHERE id=" . intval($id), $this->dbh);
+	}
+
+	function newCurve($name, $settings) {
+		$json = json_encode($this->sanitize($settings));
+		sqlQuery("INSERT INTO cfg_eq (curve_name, settings, active) VALUES ('" .
+			SQLite3::escapeString($name) . "', '" . SQLite3::escapeString($json) . "', 0)", $this->dbh);
+		$result = sqlQuery("SELECT max(id) AS id FROM cfg_eq", $this->dbh);
+		return is_array($result) ? intval($result[0]['id']) : 0;
+	}
+
+	function removeCurve($id) {
+		sqlQuery('DELETE FROM cfg_eq WHERE id=' . intval($id), $this->dbh);
+	}
+
+	// Keep only known band types and numeric values
+	function sanitize($settings) {
+		$clean = array('gain' => floatval($settings['gain'] ?? 0), 'bands' => array());
+		foreach ($settings['bands'] ?? array() as $band) {
+			$type = in_array($band['type'] ?? '', self::BAND_TYPES) ? $band['type'] : 'Peaking';
+			$clean['bands'][] = array('type' => $type, 'freq' => floatval($band['freq'] ?? 1000),
+				'q' => floatval($band['q'] ?? 1), 'gain' => floatval($band['gain'] ?? 0));
+		}
+		return $clean;
+	}
+
+	// CamillaDSP Biquad parameters of a band
+	static function biquadParameters($band) {
+		switch ($band['type']) {
+			case 'Tilt':
+				return array('type' => 'Tilt', 'gain' => $band['gain']);
+			case 'LowshelfFO':
+			case 'HighshelfFO':
+				return array('type' => $band['type'], 'freq' => $band['freq'], 'gain' => $band['gain']);
+			default:
+				return array('type' => $band['type'], 'freq' => $band['freq'], 'q' => $band['q'], 'gain' => $band['gain']);
+		}
+	}
+}
