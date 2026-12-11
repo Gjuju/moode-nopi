@@ -20,9 +20,7 @@
 			<a href="#new-curve" data-toggle="modal" class="$_new_hide"><button class="legend-config btn btn-medium btn-primary">New</button></a>
 		</legend>
 
-		<p class="sub-legend">$_live_msg</p>
-
-		<div class="control-group">
+		<div id="eq-curve-row" class="control-group">
 			<select id="eq-curve-id" class="config-select-large" name="eq" $_curve_list_disabled>
 				$_select[curve]
 			</select>
@@ -30,6 +28,7 @@
 			<button id="btn-eq-save" class="btn btn-medium btn-primary config-btn btn-submit $_on_hide" type="submit" name="save" value="1" disabled>Save</button>
 			<button id="btn-eq-revert" class="btn btn-medium btn-primary config-btn $_on_hide" type="button" disabled>Revert</button>
 			<span id="eq-unsaved" class="config-btn-after hide">Unsaved changes</span>
+			<span class="config-msg-static">$_live_msg</span>
 		</div>
 
 		<div id="eq-editor" data-live="$_curve_live" data-curve-id="$_curve_id">
