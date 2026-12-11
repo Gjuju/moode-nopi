@@ -867,8 +867,8 @@ input[type='range'].hslide2::-webkit-slider-thumb {background:#fff;background-im
 #eq-band-editor .hide {display:none;}
 .eq-band-fields, .eq-band-actions {display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:.75em;}
 .eq-band-actions {margin-top:1em;}
-.eq-band-field {display:flex;flex-direction:column;width:140px;}
-.eq-band-field label {margin:0 0 .25em;}
+.eq-band-field {display:flex;flex-direction:column;width:max(140px, 10em);}
+.eq-band-field label {margin:0 0 .25em;font-size:1em;}
 #eq-band-editor .bootstrap-select, #eq-band-editor input {width:100% !important;height:2rem;margin:0;box-sizing:border-box;}
 #eq-band-editor .bootstrap-select .btn {height:2rem;padding:0 .5em;line-height:calc(2rem - 2px);}
 .eq-band-step {display:flex;gap:.25em;}
