@@ -431,6 +431,8 @@ jQuery(document).ready(function($){ 'use strict';
 	if ($('#eq-editor').length) {
 		var eqSaved = JSON.parse($('#eq-form .eq-curve-settings').val());
 		var eqDraft = JSON.parse(JSON.stringify(eqSaved));
+		// Saved band behind each draft band (-1 for an added band), for Reset band
+		var eqOrigin = eqSaved.bands.map(function(band, i) { return i; });
 		var eqSel = 0;
 		var eqLive = $('#eq-editor').data('live') == 1;
 		var eqCurveId = $('#eq-editor').data('curve-id');
@@ -526,7 +528,7 @@ jQuery(document).ready(function($){ 'use strict';
 			return band.type == 'Tilt' ? 'Tilt' : (band.freq >= 1000 ? +(band.freq / 1000).toFixed(1) + 'k' : Math.round(band.freq));
 		};
 		var eqFaderHtml = function(key, gain, label, cls, aria) {
-			return '<div class="eq-fader' + cls + '" data-band="' + key + '">' +
+			return '<div class="eq-fader eq-slider' + cls + '" data-band="' + key + '">' +
 				'<div class="eq-fader-value">' + gain.toFixed(1) + '</div>' +
 				'<div class="eq-fader-track" role="slider" tabindex="0" aria-label="' + aria + '" aria-valuemin="-24" aria-valuemax="24" aria-valuenow="' + gain + '">' +
 				'<div class="eq-fader-thumb" style="bottom:' + ((gain + EQ_RANGE) / (2 * EQ_RANGE) * 100) + '%"></div></div>' +
@@ -539,6 +541,12 @@ jQuery(document).ready(function($){ 'use strict';
 			});
 			html += eqFaderHtml('output', eqDraft.gain, 'Out', ' eq-fader-output', 'Output gain');
 			$('#eq-faders').html(html);
+			eqScrollable();
+		};
+		// The row scrolls sideways only when it is wider than the page, else a drag in any direction moves the fader
+		var eqScrollable = function() {
+			var row = $('#eq-faders')[0];
+			$('#eq-faders').toggleClass('eq-faders-scroll', row.scrollWidth > row.clientWidth);
 		};
 		var eqEditor = function() {
 			var band = eqDraft.bands[eqSel];
@@ -552,6 +560,8 @@ jQuery(document).ready(function($){ 'use strict';
 				$('#eq-band-editor .eq-band-freq').toggleClass('hide', band.type == 'Tilt');
 				$('#eq-band-editor .eq-band-q').toggleClass('hide', band.type == 'Tilt' || band.type.slice(-2) == 'FO');
 			}
+			var saved = band ? eqSaved.bands[eqOrigin[eqSel]] : undefined;
+			$('#btn-eq-reset-band').prop('disabled', !saved || JSON.stringify(saved) == JSON.stringify(band));
 		};
 		var eqPreview = function(settings) {
 			$.post('command/camilla.php?cmd=eq_preview', {'curve_id': eqCurveId, 'settings': JSON.stringify(settings)});
@@ -596,19 +606,31 @@ jQuery(document).ready(function($){ 'use strict';
 			fader.find('.eq-fader-track').attr('aria-valuenow', gain);
 			fader.find('.eq-fader-thumb').css('bottom', ((gain + EQ_RANGE) / (2 * EQ_RANGE) * 100) + '%');
 			eqChanged(false);
+			eqEditor();
 		};
 		var eqGain = function(fader) {
 			return fader.data('band') === 'output' ? eqDraft.gain : eqDraft.bands[fader.data('band')].gain;
 		};
 
 		// Faders: a tap selects, a vertical drag moves the value from where it is, a horizontal swipe scrolls the row
-		var eqDrag = null;
+		var eqDrag = null, eqLastTap = {'band': null, 'time': 0};
 		$('#eq-faders').on('pointerdown', '.eq-fader', function(e) {
 			if (e.pointerType == 'mouse' && e.button != 0) {
 				return;
 			}
 			var fader = $(this);
 			eqSelect(fader);
+			// Double tap: back to the saved gain
+			if (eqLastTap.band === fader.data('band') && e.timeStamp - eqLastTap.time < 350) {
+				var key = fader.data('band');
+				var saved = key === 'output' ? eqSaved.gain : (eqOrigin[key] >= 0 ? eqSaved.bands[eqOrigin[key]].gain : 0);
+				eqSetGain(fader, saved);
+				eqLastTap.band = null;
+				eqDrag = null;
+				e.preventDefault();
+				return;
+			}
+			eqLastTap = {'band': fader.data('band'), 'time': e.timeStamp};
 			eqDrag = {'fader': fader, 'y': e.clientY, 'start': eqGain(fader), 'px': fader.find('.eq-fader-track').height(), 'moving': false};
 			if (e.pointerType == 'mouse') {
 				this.setPointerCapture(e.pointerId);
@@ -625,6 +647,7 @@ jQuery(document).ready(function($){ 'use strict';
 			}
 			if (!eqDrag.moving) {
 				eqDrag.moving = true;
+				eqLastTap.band = null;
 				eqDrag.y = e.clientY;
 				dy = 0;
 				this.setPointerCapture(e.pointerId);
@@ -654,14 +677,27 @@ jQuery(document).ready(function($){ 'use strict';
 			band.gain = eqNum($('#eq-band-gain').val(), -24, 24);
 			eqChanged(true);
 		});
+		// Enter applies the field instead of submitting the form (its first button is Save)
+		$('#eq-band-editor input').on('keydown', function(e) {
+			if (e.key == 'Enter') {
+				e.preventDefault();
+				$(this).trigger('change');
+			}
+		});
 		$('#btn-eq-add-band').click(function() {
 			eqDraft.bands.splice(eqSel + 1, 0, {'type': 'Peaking', 'freq': 1000, 'q': 1, 'gain': 0});
+			eqOrigin.splice(eqSel + 1, 0, -1);
 			eqSel = Math.min(eqSel + 1, eqDraft.bands.length - 1);
 			eqChanged(true);
 		});
 		$('#btn-eq-remove-band').click(function() {
 			eqDraft.bands.splice(eqSel, 1);
+			eqOrigin.splice(eqSel, 1);
 			eqSel = Math.max(0, Math.min(eqSel, eqDraft.bands.length - 1));
+			eqChanged(true);
+		});
+		$('#btn-eq-reset-band').click(function() {
+			eqDraft.bands[eqSel] = JSON.parse(JSON.stringify(eqSaved.bands[eqOrigin[eqSel]]));
 			eqChanged(true);
 		});
 		$('#btn-eq-use-gain').click(function() {
@@ -670,6 +706,7 @@ jQuery(document).ready(function($){ 'use strict';
 		});
 		$('#btn-eq-revert').click(function() {
 			eqDraft = JSON.parse(JSON.stringify(eqSaved));
+			eqOrigin = eqSaved.bands.map(function(band, i) { return i; });
 			eqSel = Math.min(eqSel, Math.max(0, eqDraft.bands.length - 1));
 			eqChanged(true);
 		});
@@ -700,7 +737,7 @@ jQuery(document).ready(function($){ 'use strict';
 		var eqResizeTimer = null;
 		$(window).on('resize', function() {
 			clearTimeout(eqResizeTimer);
-			eqResizeTimer = setTimeout(eqPlot, 100);
+			eqResizeTimer = setTimeout(function() { eqPlot(); eqScrollable(); }, 100);
 		});
 
 		eqFaders();
