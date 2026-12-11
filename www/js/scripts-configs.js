@@ -548,6 +548,9 @@ jQuery(document).ready(function($){ 'use strict';
 			if (band) {
 				$('#eq-band-number').text(eqSel + 1);
 				$('#eq-band-type').val(band.type);
+				if ($.fn.selectpicker) {
+					$('#eq-band-type').selectpicker('render');
+				}
 				$('#eq-band-freq').val(band.freq);
 				$('#eq-band-q').val(band.q);
 				$('#eq-band-gain').val(band.gain);
