@@ -37,7 +37,8 @@ function autoConfigSettings() {
 	}
 	// Set session session var and run a sysCmd call to sysutil.sh
 	function setSessVarOnlySysCmd($values, $cmd) {
-		sysCmd('/var/www/util/sysutil.sh '. sprintf($cmd, $values[array_key_first($values)]) );
+		$sanitized = escapeshellarg($values[array_key_first($values)]);
+		sysCmd('/var/www/util/sysutil.sh '. sprintf($cmd, $sanitized));
 		$_SESSION[array_key_first($values)] = $values[array_key_first($values)];
 	}
 	// Set session var and sql value
@@ -46,7 +47,8 @@ function autoConfigSettings() {
 	}
 	// Set session var, sql value and run a sysCmd call to sysutil.sh
 	function setSessVarSqlSysCmd($values, $cmd) {
-		sysCmd('/var/www/util/sysutil.sh '. sprintf($cmd, $values[array_key_first($values)]) );
+		$sanitized = escapeshellarg($values[array_key_first($values)]);
+		sysCmd('/var/www/util/sysutil.sh '. sprintf($cmd, $sanitized));
 		phpSession('write', array_key_first($values), $values[array_key_first($values)]);
 	}
 	// Set cfg_mpd params
@@ -126,7 +128,15 @@ function autoConfigSettings() {
 		//
 		'System',
 		['requires' => ['updater_auto_check'], 'handler' => 'setSessVarOnly'],
-		['requires' => ['timezone'], 'handler' => 'setSessVarOnlySysCmd', 'cmd' => 'set-timezone %s'],
+		['requires' => ['timezone'], 'handler' => function($values) {
+			$validTimezones = explode("\n", trim(shell_exec('timedatectl list-timezones')));
+			if (in_array($values['timezone'], $validTimezones)) {
+				sysCmd('/var/www/util/sysutil.sh set-timezone ' . $values['timezone']);
+				$_SESSION['timezone'] = $values['timezone'];
+			} else {
+				autoCfgLog('autocfg: ERROR: The timezone (' . $values['timezone'] . ') is not in timedatectl list-timezones');
+			}
+		}],
 		['requires' => ['keyboard'], 'handler' => 'setSessVarOnlySysCmd', 'cmd' => 'set-keyboard %s'],
 		['requires' => ['reduce_notifications'], 'handler' => 'setSessVarOnly'],
 		['requires' => ['cpugov'], 'handler' => function($values) {

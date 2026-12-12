@@ -50,6 +50,7 @@ $currentSettings['external_antenna'] = $_SESSION['external_antenna'];
 $currentSettings['ready_script'] = $_SESSION['ready_script'];
 $currentSettings['ready_script_wait'] = $_SESSION['ready_script_wait'];
 $currentSettings['keyboard'] = $_SESSION['keyboard'];
+$currentSettings['timezone'] = $_SESSION['timezone'];
 $currentSettings['reduce_notifications'] = $_SESSION['reduce_notifications'];
 $currentSettings['shellinabox'] = $_SESSION['shellinabox'];
 // Network
