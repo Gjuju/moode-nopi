@@ -103,7 +103,9 @@ class CamillaDsp {
      */
     // CamillaDSP can only be used on 64-bit capable ARM7
     static function isSupported() {
-        return $_SESSION['pi_modelnum'] > 2 ||
+        // Off-Pi the Pi-model whitelist always fails: test the 64-bit capable CPU it stands for
+        return (!isPi() && is64BitCapable()) ||
+            $_SESSION['pi_modelnum'] > 2 ||
             $_SESSION['pi_type'] == 'Zero 2 W' ||
             $_SESSION['hdwrrev'] == 'Allo USBridge SIG [CM3+ Lite 1GB v1.0]' ||
             $_SESSION['hdwrrev'] == 'Pi-2B 1.2 1GB';
