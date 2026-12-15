@@ -8,6 +8,7 @@ require_once __DIR__ . '/inc/common.php';
 require_once __DIR__ . '/inc/alsa.php';
 require_once __DIR__ . '/inc/audio.php';
 require_once __DIR__ . '/inc/cdsp.php';
+require_once __DIR__ . '/inc/eq.php';
 require_once __DIR__ . '/inc/eqp.php';
 require_once __DIR__ . '/inc/mpd.php';
 require_once __DIR__ . '/inc/peripheral.php';
@@ -360,6 +361,11 @@ if (isset($_POST['update_alsaequal']) && $_POST['alsaequal'] != $_SESSION['alsae
 		submitJob('alsaequal', $_SESSION['alsaequal'] . ',' . $_POST['alsaequal']);
 	}
 }
+// Equalizer
+$eq = new Eq($dbh);
+if (isset($_POST['update_eq'])) {
+	$eq->selectCurve(intval($_POST['eq']), $cdsp);
+}
 
 phpSession('close');
 
@@ -577,20 +583,13 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 	$_crossfeed_ctl_disabled =   ($_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
 	$_eqfa12p_ctl_disabled =     (allowDspInAlsaChain() == false || $_SESSION['alsaequal'] != 'Off' || $_SESSION['crossfeed'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
 	$_alsaequal_ctl_disabled =   (allowDspInAlsaChain() == false || $_SESSION['eqfa12p'] != 'Off'   || $_SESSION['crossfeed'] != 'Off' || $_SESSION['camilladsp'] != 'off') ? 'disabled' : '';
-	// CamillaDSP can only be used on 64-bit capable ARM7
-	// The test below is a Pi-model whitelist, so off-Pi it can only ever fail: a non-Pi
-	// session carries pi_modelnum=0 / pi_type=PC and the selector stays disabled forever.
-	// Off-Pi, test what the whitelist stands for instead - a 64-bit capable CPU. Pi
-	// behaviour is untouched. A 32-bit ARM core with NEON runs the armv7 release too.
-	if (
-		(!isPi() && (is64BitCapable() || hasNeon())) ||
-		$_SESSION['pi_modelnum'] > 2 ||
-		$_SESSION['pi_type'] == 'Zero 2 W' ||
-		$_SESSION['hdwrrev'] == 'Allo USBridge SIG [CM3+ Lite 1GB v1.0]' ||
-		$_SESSION['hdwrrev'] == 'Pi-2B 1.2 1GB'
-	) {
+	if (CamillaDsp::isSupported()) {
 		$_cdsp_mode_ctl_disabled = ($_SESSION['crossfeed'] != 'Off' || $_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off') ? 'disabled' : '';
 	} else {
+		$_cdsp_mode_ctl_disabled = 'disabled';
+	}
+	$_eq_ctl_disabled = Eq::ctlDisabled() ? 'disabled' : '';
+	if (Eq::isActive()) {
 		$_cdsp_mode_ctl_disabled = 'disabled';
 	}
 } else {
@@ -599,6 +598,7 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 	$_eqfa12p_ctl_disabled = 'disabled';
 	$_alsaequal_ctl_disabled = 'disabled';
 	$_cdsp_mode_ctl_disabled = 'disabled';
+	$_eq_ctl_disabled = 'disabled';
 }
 $_cdsp_armv7_note_show = (!isPi() && !is64BitCapable() && hasNeon()) ? '' : 'hide';
 
@@ -607,6 +607,9 @@ $configs = $cdsp->getAvailableConfigs();
 foreach ($configs as $config_file=>$config_name) {
 	$selected = ($_SESSION['camilladsp'] == $config_file) ? 'selected' : '';
 	$_select['cdsp_mode'] .= sprintf("<option value='%s' %s>%s</option>\n", $config_file, $selected, ucfirst($config_name));
+}
+if (Eq::isActive()) {
+	$_select['cdsp_mode'] .= "<option value='" . Eq::CONFIG_FILE . "' selected>Equalizer</option>\n";
 }
 // Config description
 $_config_description = $cdsp->getConfigDescription($_SESSION['camilladsp']);
@@ -653,6 +656,14 @@ if ($_crossfeed_ctl_disabled == '') {
 	$_select['crossfeed'] .= "<option value=\"800 6.0\" " . (($_SESSION['crossfeed'] == '800 6.0') ? "selected" : "") . ">800 Hz 6.0 dB</option>\n";
 	$_select['crossfeed'] .= "<option value=\"730 6.2\" " . (($_SESSION['crossfeed'] == '730 6.2') ? "selected" : "") . ">730 Hz 6.2 dB</option>\n";
 	$_select['crossfeed'] .= "<option value=\"650 9.5\" " . (($_SESSION['crossfeed'] == '650 9.5') ? "selected" : "") . ">650 Hz 9.5 dB</option>\n";
+}
+
+// Equalizer
+$curveId = Eq::isActive() ? $eq->getActiveId() : 0;
+$curveList = ($_eq_ctl_disabled == '' ? array(0 => 'Off') + $eq->getCurves() : array(0 => 'Off'));
+foreach ($curveList as $id => $curveName) {
+	$selected = ($id == $curveId) ? 'selected' : '';
+	$_select['eq'] .= sprintf("<option value=\"%s\" %s>%s</option>\n", $id, $selected, htmlspecialchars($curveName));
 }
 
 waitWorker('snd-config');
