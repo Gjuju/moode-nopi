@@ -2265,6 +2265,15 @@ install -d -o www-data -g www-data /etc/deezer
 for f in /etc/mpd.conf /etc/mpd.moode.conf; do
 	touch "$f"; chown www-data:www-data "$f"; chmod 644 "$f"
 done
+# mpd >= 0.25 ships /usr/lib/tmpfiles.d/mpd.conf with "z /etc/mpd.conf 0640 mpd
+# audio": every boot it takes mpd.conf back from www-data and the worker dies in
+# updMpdConf(). Shadow it in /etc/tmpfiles.d (same name wins), keeping the
+# package's other lines, so the owner set above survives reboots.
+if [ -f /usr/lib/tmpfiles.d/mpd.conf ]; then
+	sed 's|^z[[:space:]]\+/etc/mpd\.conf[[:space:]].*|z /etc/mpd.conf 0644 www-data www-data|' \
+		/usr/lib/tmpfiles.d/mpd.conf > /etc/tmpfiles.d/mpd.conf
+	chmod 644 /etc/tmpfiles.d/mpd.conf
+fi
 # Seed the Pi DEFAULT CONTENT for these renderer config files (parity with the Pi
 # image), www-data-owned, only when absent/empty so worker/UI/user edits survive
 # installer re-runs. squeezelite.conf is rewritten from cfg_sl when Squeezelite is
