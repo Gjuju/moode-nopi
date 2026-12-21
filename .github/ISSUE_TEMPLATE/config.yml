@@ -3,6 +3,6 @@ contact_links:
   - name: "💬 Questions, setup help & ideas (moode-nopi)"
     url: https://github.com/Gjuju/moode-nopi/discussions
     about: "Anything that isn't a confirmed port bug — installing/running the non-Pi port, 'is this expected?', feature ideas — please use Discussions, not the issue tracker."
-  - name: "⛔ Raspberry Pi users / general moOde support"
+  - name: "⛔ Raspberry Pi users"
     url: https://moodeaudio.org/
-    about: "moode-nopi only ports moOde to NON-Pi hardware (x86 / Armbian). If you run a real Raspberry Pi, or your question is about moOde itself rather than the port, use the official moOde Forum — see the Support section at moodeaudio.org. Thanks for helping keep this tracker focused!"
+    about: "moode-nopi only ports moOde to NON-Pi hardware (x86 / Armbian). If you run a real Raspberry Pi, use the official moOde Forum — see the Support section at moodeaudio.org. On a moode-nopi box, every question goes to Discussions above."
