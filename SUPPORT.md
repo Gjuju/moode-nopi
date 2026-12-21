@@ -47,10 +47,13 @@ git pull
 sudo ./report.sh --upload      # paste the printed URL into the issue
 ```
 
-`report.sh` collects a **redacted** diagnostics bundle (platform, services,
-worker/MPD state, DSP, network, package versions, logs). Secrets (Wi-Fi keys,
-NAS credentials, public IP/MAC) are masked automatically — but please skim the
-file before sharing. No network? Run `sudo ./report.sh` and attach the local
+Run it **right after the problem happens**: logs are rotated and cleared, so a
+report taken later may no longer contain the relevant lines.
+
+`report.sh` collects a **redacted** diagnostics bundle (platform, resources,
+services, worker/MPD state, DSP, network, package versions, logs). Secrets
+(Wi-Fi keys and network names, NAS credentials, public IP/MAC) are masked
+automatically — but please skim the file before sharing. No network? Run `sudo ./report.sh` and attach the local
 `/tmp/nopi-report-*.txt` file instead.
 
 **Issues without a diagnostics report, or that turn out to be a real-Pi / general
