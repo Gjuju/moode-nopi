@@ -25,8 +25,6 @@ better answer.
 - **You run a real Raspberry Pi.** moode-nopi only concerns *non-Pi* hardware.
   Anything on a Pi is upstream moOde's domain → use the
   [official moOde Forum](https://moodeaudio.org/).
-- **A general moOde question** (how a feature works, audio config, a bug that
-  also happens on a Pi) — that's moOde itself, not the port → moOde Forum.
 
 A quick test: run `sudo ./report.sh` (see below). If it prints
 `isPi() = TRUE`, this is **not** a moode-nopi issue.
@@ -34,7 +32,9 @@ A quick test: run `sudo ./report.sh` (see below). If it prints
 ## 💬 Questions, ideas, help installing
 
 Use **[Discussions](https://github.com/Gjuju/moode-nopi/discussions)**, not the
-issue tracker. Setup help, "is this expected?", feature ideas — all go there.
+issue tracker. Setup help, "is this expected?", feature ideas — all go there,
+**even when it looks like a general moOde question**. Please don't post
+moode-nopi questions on the moOde Forum: moode-nopi is not supported there.
 
 ## 🐞 Reporting a port-specific bug
 

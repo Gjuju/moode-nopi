@@ -10,10 +10,9 @@ body:
 
         **Before you continue (please read [SUPPORT.md](https://github.com/Gjuju/moode-nopi/blob/main/SUPPORT.md)):**
         - On a **real Raspberry Pi**? This fork doesn't apply → use the [moOde Forum](https://moodeaudio.org/).
-        - A **general moOde question** (not specific to x86/Armbian)? Also the moOde Forum.
-        - Just a question / setup help / an idea? → [Discussions](https://github.com/Gjuju/moode-nopi/discussions), not here.
+        - A question / setup help / an idea, even about moOde itself? → [Discussions](https://github.com/Gjuju/moode-nopi/discussions), not here.
 
-        Issues that are a real-Pi or general-moOde matter, or that have no diagnostics report, will be closed.
+        Issues that are a real-Pi matter, a question, or that have no diagnostics report, will be closed.
 
   - type: input
     id: report-url
