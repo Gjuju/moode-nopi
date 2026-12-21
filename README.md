@@ -1,4 +1,11 @@
-# moode-nopi — a fork of moOde audio player
+# moode-nopi — moOde audio player on a PC or an SBC
+
+Run [moOde audio player](https://github.com/moode-player/moode) on hardware that
+is **not** a Raspberry Pi: a mini-PC, a NUC, an old laptop, or an Armbian
+single-board computer. Same WebUI, same features, same audio processing as moOde
+on a Pi.
+
+**[📦 Install guide](./INSTALL.md)** · **[💬 Support & bug reports](./SUPPORT.md)** · **[🛠 Development](./DEVELOPMENT.md)** · **[Releases](https://github.com/Gjuju/moode-nopi/releases)**
 
 > **Modified version notice (GNU GPL v3, §5a).**
 > **moode-nopi** is a modified version of [moOde audio player](https://github.com/moode-player/moode),
@@ -17,7 +24,59 @@
 
 ---
 
+## What you get
+
+- **The moOde audio stack, built on your machine** with moOde's own patches:
+  MPD (selective resampling), CamillaDSP, Parametric EQ, crossfeed, resampling.
+- **The same renderers as moOde**, installed and configured from the WebUI.
+- **Local display**: HDMI / touch screen kiosk, PeppyMeter VU meter and spectrum.
+- **Wi-Fi and Ethernet** configured from the WebUI, just like on a Pi.
+- **One codebase with moOde**, rebased on each upstream release
+  (`<moOde version>-nopi.N` tags).
+
+## Runs on
+
+The **Debian 13 "Trixie" family** only (Debian, Armbian Trixie). Ubuntu and
+other distributions are not supported. Reference machines:
+
+| Board                          | Arch  | OS                 |
+| ------------------------------ | ----- | ------------------ |
+| Intel N4000 mini-PC            | amd64 | Debian 13 (Trixie) |
+| Orange Pi 3 LTS (Allwinner H6) | arm64 | Armbian Trixie     |
+| Orange Pi+ 2E (Allwinner H3)   | armhf | Armbian Trixie     |
+
+On a real Raspberry Pi, use the [official moOde image](https://moodeaudio.org/)
+instead.
+
+## Quick start
+
+On a **minimal** Debian 13 (no desktop, SSH server, a user with `sudo`; the
+[install guide](./INSTALL.md) walks you through the Debian installer choices):
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/Gjuju/moode-nopi.git && cd moode-nopi
+sudo ./install.sh
+sudo reboot
+```
+
+Then open `http://moode.local/` and pick your output in **Configure → Audio**.
+To update later: `git pull && sudo ./install.sh --update`.
+
+## Need help?
+
+- **Question, install help, idea** → [Discussions](https://github.com/Gjuju/moode-nopi/discussions)
+- **Bug specific to non-Pi hardware** → an issue with a `sudo ./report.sh --upload`
+  diagnostics report, see [SUPPORT.md](./SUPPORT.md)
+- **Also happens on a Pi / general moOde question** → the [moOde Forum](https://moodeaudio.org/forum)
+
+moode-nopi is a one-person hobby project, maintained on a best-effort basis.
+
+---
+
 # moOde audio player
+
+*The upstream moOde README follows, unchanged.*
 
 moOde provides a beautifully designed and responsive user interface, an extensive set of Audiophile-grade features, a reliable and stable OS  and a friendly, active user Forum that provides expert troubleshooting and support, interesting discussion on a variety of audio topics and an International community of audio enthusiasts.
 
