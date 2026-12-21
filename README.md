@@ -68,7 +68,8 @@ To update later: `git pull && sudo ./install.sh --update`.
 - **Question, install help, idea** → [Discussions](https://github.com/Gjuju/moode-nopi/discussions)
 - **Bug specific to non-Pi hardware** → an issue with a `sudo ./report.sh --upload`
   diagnostics report, see [SUPPORT.md](./SUPPORT.md)
-- **Also happens on a Pi / general moOde question** → the [moOde Forum](https://moodeaudio.org/forum)
+- **Looks like a moOde issue rather than the port** → also [Discussions](https://github.com/Gjuju/moode-nopi/discussions),
+  not the moOde Forum (moode-nopi is not supported there)
 
 moode-nopi is a one-person hobby project, maintained on a best-effort basis.
 
