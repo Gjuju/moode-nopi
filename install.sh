@@ -2739,6 +2739,10 @@ ExecStartPre=+/usr/bin/install -m 660 -o www-data -g www-data /dev/null /run/wor
 # network restart (seen on the OPi3 LTS). Guarantee it exists AND is
 # www-data-owned; never truncate, so an existing crash log survives.
 ExecStartPre=+/bin/sh -c 'test -e /var/log/moode.log || /usr/bin/install -m 666 -o www-data -g www-data /dev/null /var/log/moode.log; chown www-data:www-data /var/log/moode.log; chmod 666 /var/log/moode.log'
+# rc.local also applies the stored CPU governor at boot on the Pi; this unit
+# replaces rc.local here, so do it too (else the distro default wins after a
+# reboot while the WebUI shows the stored value).
+ExecStartPre=+/usr/local/bin/nopi-apply-cpugov
 ExecStart=/var/www/daemon/worker.php
 # The worker STARTS the renderers at startup (worker.php: startBluetooth,
 # startAirPlay, ...) without stopping them first - on the Pi it is launched from
@@ -2774,6 +2778,20 @@ done
 exit 0
 EOF
 chmod 755 /usr/local/bin/nopi-stop-renderers
+
+# Same two lines as moOde's rc.local, skipped when the stored governor is not
+# offered by this CPU. Never fails the unit.
+cat > /usr/local/bin/nopi-apply-cpugov <<'EOF'
+#!/bin/sh
+# Apply the CPU governor stored in the moOde DB. Called from moode-worker.service.
+SQLDB=/var/local/www/db/moode-sqlite3.db
+AVAIL=/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors
+CPU_GOV=$(sqlite3 $SQLDB "select value from cfg_system where param='cpugov'" 2>/dev/null)
+[ -n "$CPU_GOV" ] && [ -r "$AVAIL" ] && grep -qw "$CPU_GOV" "$AVAIL" || exit 0
+echo "$CPU_GOV" | tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null
+exit 0
+EOF
+chmod 755 /usr/local/bin/nopi-apply-cpugov
 
 # www-data's passwordless sudo (required by the worker/web) is granted by
 # moOde's own /etc/sudoers.d/010_www-data-nopasswd, deployed in Phase 3b.
