@@ -17,22 +17,31 @@
 # first.
 
 set -u
+# English, unlocalized output whatever the box's locale.
+export LC_ALL=C
 
-SELF_VERSION="1.0"
+SELF_VERSION="1.1"
 DB="/var/local/www/db/moode-sqlite3.db"
 OUT="/tmp/nopi-report-$(date +%Y%m%d-%H%M%S).txt"
 DO_UPLOAD=0
 
+# The clone: the one this script runs from, else the one install.sh last
+# deployed from (it records it in /var/local/www/nopi_repo).
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+REPO_DIR="$SCRIPT_DIR"
+if [[ ! -d "$REPO_DIR/.git" ]] && [[ -r /var/local/www/nopi_repo ]]; then
+	REPO_DIR="$(cat /var/local/www/nopi_repo)"
+fi
+
 # install.sh writes its log next to itself in the clone dir (install-nopi.log);
 # the VM/override case puts it in /var/log. Boxes installed before the rename
 # have the legacy name install.log. Pick the first that exists.
-SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 INSTALL_LOG=""
-for c in "$SCRIPT_DIR/install-nopi.log" "$SCRIPT_DIR/install.log" \
+for c in "$REPO_DIR/install-nopi.log" "$REPO_DIR/install.log" \
          /var/log/install-nopi.log /var/log/install.log; do
 	[[ -r "$c" ]] && { INSTALL_LOG="$c"; break; }
 done
-[[ -n "$INSTALL_LOG" ]] || INSTALL_LOG="$SCRIPT_DIR/install-nopi.log"
+[[ -n "$INSTALL_LOG" ]] || INSTALL_LOG="$REPO_DIR/install-nopi.log"
 
 usage() {
 	cat <<'EOF'
@@ -90,6 +99,9 @@ tailf() {
 # Passes (order matters):
 #  0. strip ANSI colour escapes (install.sh's green "==>" markers leave litter).
 #  1. value following any sensitive key (= : space, quoted or not), case-insens.
+#  1b. value of a command-line flag naming a secret (--password xyz), as seen
+#      in process lists.
+#  1c. USB serial numbers (dmesg) — device fingerprint.
 #  2. MAC addresses (xx:xx:xx:xx:xx:xx) — device fingerprint.
 #  3. GLOBAL unicast IPv6 only (2000::/3, FIRST hextet 2xxx/3xxx) — an
 #     ISP-assigned address geolocates the user. The leading delimiter
@@ -100,6 +112,8 @@ redact() {
 	sed -E \
 		-e 's/\x1b\[[0-9;]*m//g' \
 		-e 's/((pass(word|wd)?|psk|pre-shared-key|wpa-psk|secret|token|api[_-]?key|sharepassword|smbpass|client[_-]?secret|access[_-]?token)["'\'' ]*[:=][[:space:]]*["'\'']?)[^[:space:]"'\'']+/\1***REDACTED***/Ig' \
+		-e 's/(--?[a-z-]*(pass(word|wd)?|token|secret|api-?key)[= ]+)[^[:space:]]+/\1***REDACTED***/Ig' \
+		-e 's/(SerialNumber: )[^[:space:]]+/\1***REDACTED***/g' \
 		-e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/**:MAC:**/g' \
 		-e 's/(^|[^0-9A-Fa-f:])([23][0-9A-Fa-f]{3}:([0-9A-Fa-f]{0,4}:){1,6}[0-9A-Fa-f]{0,4})/\1***global-IPv6***/g'
 }
@@ -123,6 +137,55 @@ supported_base() {
 	codename="$(. /etc/os-release 2>/dev/null; echo "$VERSION_CODENAME")"
 	major="$([[ -f /etc/debian_version ]] && cut -d. -f1 /etc/debian_version 2>/dev/null || echo '?')"
 	{ [[ "$id" == debian ]] || [[ "$id" == raspbian ]]; } && { [[ "$codename" == trixie ]] || [[ "$major" == 13 ]]; }
+}
+
+# clone_info -> branch / commit / local changes of the clone, and whether the
+# deployed version (stamped by install.sh) still matches it.
+clone_info() {
+	local g=(git -c safe.directory="$REPO_DIR" -C "$REPO_DIR")
+	local deployed clone
+	deployed="$(cat /var/local/www/nopi_version 2>/dev/null)"
+	printf 'deployed : %s\n' "${deployed:-(none)}"
+	if ! "${g[@]}" rev-parse --git-dir >/dev/null 2>&1; then
+		printf 'clone    : (%s is not a git checkout)\n' "$REPO_DIR"
+		return
+	fi
+	clone="$("${g[@]}" describe --tags --always 2>/dev/null)"
+	printf 'clone    : %s\n' "$REPO_DIR"
+	printf 'branch   : %s\n' "$("${g[@]}" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+	printf 'HEAD     : %s\n' "$("${g[@]}" log -1 --format='%h %cs %s' 2>/dev/null)"
+	printf 'describe : %s\n' "$clone"
+	printf 'modified : %s tracked file(s)\n' "$("${g[@]}" status --porcelain --untracked-files=no 2>/dev/null | wc -l)"
+	if [[ -n "$deployed" ]] && [[ "$deployed" != "$clone" ]]; then
+		printf 'WARNING  : deployed %s != clone %s (pulled without sudo ./install.sh --update?)\n' "$deployed" "$clone"
+	fi
+}
+
+# install_digest -> every warning/error and phase marker of the WHOLE install
+# log, so an early failure is not lost behind the apt noise of the tail.
+install_digest() {
+	[[ -r "$INSTALL_LOG" ]] || { printf '(not present)\n'; return; }
+	sed 's/\x1b\[[0-9;]*m//g' "$INSTALL_LOG" \
+		| grep -n -E '^(\[!\]|\[x\]|==> (Phase|install log))' | tail -n 200
+}
+
+# moode_pkgs -> every package carrying a moOde build, plus the stock ones the
+# port depends on.
+moode_pkgs() {
+	dpkg-query -W -f='${Package} ${Version}\n' 2>/dev/null | awk '$2 ~ /moode/ {printf "%-28s %s\n", $1, $2}'
+	local p v
+	for p in libasound2t64 upmpdcli bluez-alsa-utils pleezer; do
+		v="$(dpkg-query -W -f='${Version}' "$p" 2>/dev/null)"
+		[[ "$v" == *moode* ]] && continue
+		printf '%-28s %s\n' "$p" "${v:-(not installed)}"
+	done
+}
+
+# nm_connections -> NetworkManager profiles WITHOUT their names: a Wi-Fi SSID
+# or a paired phone's name can identify or locate the user.
+nm_connections() {
+	nmcli -t -f TYPE,DEVICE,ACTIVE connection show 2>/dev/null \
+		| awk -F: '{printf "#%-3d %-18s device=%-8s active=%s\n", NR, $1, ($2==""?"-":$2), $3}'
 }
 
 # --- collection (everything below is appended to one buffer) ---------------
@@ -164,15 +227,25 @@ collect() {
 	run "architecture"      dpkg --print-architecture
 	run "debian version"    sh -c 'cat /etc/debian_version 2>/dev/null'
 	run "os-release"        sh -c 'cat /etc/os-release 2>/dev/null'
-	run "moode-nopi version" sh -c 'cat /var/local/www/nopi_version 2>/dev/null || echo "(none)"'
+	run "moode-nopi version" clone_info
 	run "uptime / load"     uptime
+	run "kernel cmdline"    cat /proc/cmdline
+
+	section "HARDWARE / RESOURCES"
+	run "cpu"         sh -c 'lscpu 2>/dev/null | grep -E "^(Architecture|CPU\(s\)|Model name)"'
+	run "memory"      free -m
+	run "disk"        df -h / /var/log /tmp
+	run "usb devices" sh -c 'command -v lsusb >/dev/null && lsusb || ls /sys/bus/usb/devices'
+	run "kernel audio/usb messages" sh -c 'dmesg 2>/dev/null | grep -i -E "snd|usb|xhci|audio" | tail -n 60'
 
 	section "SERVICES"
 	run "core stack active" systemctl is-active moode-worker nginx mpd $(systemctl list-units --type=service --no-legend 'php*-fpm*' 2>/dev/null | awk '{print $1}')
 	for svc in moode-worker mpd nginx; do
 		run "status $svc" systemctl --no-pager --full status "$svc" -n 5
 	done
-	run "renderer/helper units" sh -c 'systemctl list-units --type=service --no-legend "bluealsa*" "shairport*" "librespot*" "squeezelite*" "upmpdcli*" "camilladsp*" "pleezer*" 2>/dev/null'
+	run "failed units" systemctl --failed --no-legend --no-pager
+	run "renderer/helper units" sh -c 'systemctl list-units --type=service --no-legend "bluealsa*" "bluetooth*" "bt-agent*" "shairport*" "nqptp*" "librespot*" "squeezelite*" "upmpdcli*" "minidlna*" "camilladsp*" "mpd2cdspvolume*" "pleezer*" "plexamp*" "localdisplay*" "mqtt-bridge*" "moode-*" 2>/dev/null'
+	run "renderer/display processes" sh -c 'ps -eo user,pid,etime,args | grep -E "[s]hairport|[l]ibrespot|[p]ibuz|[s]oloist|[s]queezelite|[u]pmpdcli|[p]leezer|[b]luealsa|[c]amilladsp|[p]eppy|[c]hromium|[X]org" | grep -v -E -- "--type=|crashpad" | cut -c1-200'
 
 	section "WORKER / SESSION"
 	run "worker.php user (must be www-data)" sh -c 'ps -o user= -C worker.php 2>/dev/null || echo "(worker.php not running)"'
@@ -181,10 +254,16 @@ collect() {
 	tailf "moode.log" /var/log/moode.log 120
 
 	section "INSTALL LOG"
-	tailf "install-nopi.log" "$INSTALL_LOG" 200
+	run "warnings, errors and phases ($INSTALL_LOG)" install_digest
+	tailf "install-nopi.log" "$INSTALL_LOG" 60
 
-	section "JOURNAL (worker + mpd)"
-	run "journalctl worker+mpd" journalctl -u moode-worker -u mpd -n 200 --no-pager
+	section "LOGS"
+	tailf "mpd log" /var/log/mpd/log 150
+	run "journal errors since boot (all units)" journalctl -p err -b -n 150 --no-pager
+	tailf "nginx error log" /var/log/nginx/error.log 60
+	for f in /var/log/php*-fpm.log; do
+		[[ -e "$f" ]] && tailf "php-fpm log" "$f" 60
+	done
 
 	section "MPD / AUDIO"
 	run "mpc status"   mpc status
@@ -196,22 +275,25 @@ collect() {
 
 	section "DSP / ALSA CHAIN"
 	run "alsa conf.d"  sh -c 'ls -l /etc/alsa/conf.d/ 2>/dev/null'
+	run "alsa routing (_*.conf)" sh -c 'for f in /etc/alsa/conf.d/_*.conf; do [ -r "$f" ] && { echo "## $f"; cat "$f"; echo; }; done'
 	run "camilladsp version" sh -c '/usr/local/bin/camilladsp --version 2>/dev/null || echo "(not installed)"'
 	run "camilladsp working_config" sh -c 'head -80 /usr/share/camilladsp/working_config.yml 2>/dev/null'
 
-	section "NETWORK (secrets masked by nmcli)"
+	section "NETWORK (secrets and SSIDs masked)"
 	# nmcli does NOT print secrets without --show-secrets, which we never pass.
-	run "nmcli device"     nmcli device status
-	run "nmcli connections" nmcli -t -f NAME,UUID,TYPE,DEVICE connection show
+	# Connection names (= SSIDs, paired phones) are left out on purpose.
+	run "nmcli device"     nmcli -f DEVICE,TYPE,STATE device status
+	run "nmcli connections" nm_connections
 	run "ip addr"   ip -br addr
 	run "ip route"  ip route
 
 	section "MOODE-TAGGED PACKAGES"
-	# Per-package so one not-installed/non-dpkg name (camilladsp & ashuffle ship
-	# as /usr/local/bin or /usr/bin binaries, shairport-sync is on-demand) does
-	# not fail the whole query. Binaries are also probed by --version below.
-	run "dpkg versions" sh -c 'for p in mpd caps upmpdcli shairport-sync librespot squeezelite ashuffle bluez-alsa-utils; do v="$(dpkg-query -W -f="\${Version}" "$p" 2>/dev/null)"; printf "%-18s %s\n" "$p" "${v:-(not a dpkg package / not installed)}"; done'
-	run "binary versions" sh -c 'for b in /usr/local/bin/camilladsp /usr/local/bin/pleezer /usr/bin/ashuffle; do [ -x "$b" ] && printf "%-22s %s\n" "$(basename "$b")" "$("$b" --version 2>/dev/null | head -1)" || printf "%-22s %s\n" "$(basename "$b")" "(not present)"; done'
+	# Every package whose version carries "moode" (no list to keep up to date),
+	# then the binaries that do not ship as a dpkg package.
+	run "dpkg versions" moode_pkgs
+	run "binary versions" sh -c 'for b in /usr/local/bin/camilladsp /usr/bin/ashuffle; do [ -x "$b" ] && printf "%-22s %s\n" "$(basename "$b")" "$("$b" --version 2>/dev/null | head -1)" || printf "%-22s %s\n" "$(basename "$b")" "(not present)"; done'
+	run "apt holds" apt-mark showhold
+	run "on-device build stamps" sh -c 'grep -H . /var/lib/moode-nopi/built/* 2>/dev/null || echo "(none)"'
 
 	section "CONFIG (cfg_system, sensitive keys redacted)"
 	# Pull param/value but drop rows whose param name looks sensitive; the
