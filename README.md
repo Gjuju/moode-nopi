@@ -31,6 +31,8 @@ on a Pi.
 - **The same renderers as moOde**, installed and configured from the WebUI.
 - **Local display**: HDMI / touch screen kiosk, PeppyMeter VU meter and spectrum.
 - **Wi-Fi and Ethernet** configured from the WebUI, just like on a Pi.
+- **I2S DACs on Armbian boards** through a device-tree overlay, see the worked example
+  [I2S DAC on Armbian (H3)](./docs/i2s-dac-armbian-h3.md) (Orange Pi PC Plus + PCM5102A).
 - **One codebase with moOde**, rebased on each upstream release
   (`<moOde version>-nopi.N` tags).
 
