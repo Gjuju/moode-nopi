@@ -93,6 +93,43 @@ sqlite3() { command sqlite3 -cmd '.timeout 5000' "$@"; }
 kernel_tree_gone() {
 	[ ! -d "/lib/modules/$(uname -r)" ] && [ -n "$(ls -A /lib/modules 2>/dev/null)" ]
 }
+# running_leaf <skip-pid>: the deepest process the installer is running (outside
+# skip-pid's tree, and tee), with its age: a compiler that changes from one call
+# to the next is a slow build, the same old process a likely hang.
+running_leaf() {
+	command -v ps >/dev/null || { echo "(ps not installed)"; return 0; }
+	ps -eo pid=,ppid=,etimes=,args= | awk -v root="$$" -v skip="$1" '
+		{ p = $1; par[p] = $2; age[p] = $3; $1 = $2 = $3 = ""; cmd[p] = substr($0, 4) }
+		END {
+			best = ""; bd = -1
+			for (p in par) {
+				if (p == root || cmd[p] ~ /^tee /) continue
+				d = 0; q = p; ok = 0
+				while (q in par && q != 1 && q != skip) { if (q == root) { ok = 1; break }; q = par[q]; d++ }
+				if (ok && d > bd) { bd = d; best = p }
+			}
+			if (best == "") print "(no child process)"
+			else printf "%s (running %d min)", substr(cmd[best], 1, 100), age[best] / 60
+		}'
+}
+# heartbeat: while the run prints nothing (a long compile, a stalled download),
+# say every 3 min what it is running, so a slow build can be told from a hang.
+heartbeat() {
+	local me="$BASHPID" size last=-1 quiet=0
+	while { sleep 180; } >/dev/null 2>&1; do   # braces: its kill at exit stays quiet
+		kill -0 "$$" 2>/dev/null || return 0
+		size="$(stat -c %s "$INSTALL_LOG" 2>/dev/null)" || return 0
+		if [ "$size" = "$last" ]; then
+			quiet=$((quiet + 3))
+			printf '    ... still running, no output for %d min: %s\n' "$quiet" "$(running_leaf "$me")"
+			sleep 1   # let tee write that line, so it does not count as output
+			size="$(stat -c %s "$INSTALL_LOG" 2>/dev/null)" || return 0
+		else
+			quiet=0
+		fi
+		last="$size"
+	done
+}
 # debsrc_dir <source-pkg> <version>: URL of the directory holding the files of a
 # Debian source package version. The pool keeps only the versions a suite still
 # ships, so a pinned one vanishes from it once superseded; snapshot.debian.org
@@ -143,6 +180,16 @@ log "Phase 0: preflight checks"
 # Must run as root. On a minimal Debian sudo may be absent and the player user
 # not yet a sudoer (we add them), so the first run needs `su` / a root shell.
 [ "$(id -u)" -eq 0 ] || die "Run as root: 'sudo $0' or, on a fresh minimal Debian without sudo, 'su -c \"$0 $*\"'"
+
+# apt settings for the whole run, exported so the apt-get that mk-build-deps runs
+# gets them too. Another apt/dpkg (a timer, another shell) holding the dpkg lock:
+# wait for it, don't fail (apt-get does not wait by default).
+export DEBIAN_FRONTEND=noninteractive
+printf 'DPkg::Lock::Timeout "600";\n' > /run/nopi-apt.conf
+export APT_CONFIG=/run/nopi-apt.conf
+heartbeat &
+HEARTBEAT_PID=$!
+trap 'rm -f /run/nopi-apt.conf; pkill -P "$HEARTBEAT_PID" 2>/dev/null || true; kill "$HEARTBEAT_PID" 2>/dev/null || true' EXIT
 
 # A kernel upgraded without a reboot: modules (nfsd, filesystem drivers...) no
 # longer load, so units fail half-way and driver detection goes wrong.
@@ -243,7 +290,7 @@ if [ ! -d "$DIST_DIR/var/www" ] || [ "$UPDATE" = 1 ]; then
 	NODE_VER=18.20.8
 	export NVM_DIR=/root/.nvm
 	apt-get update >/dev/null 2>&1 || true
-	apt-get install -y --no-install-recommends curl ca-certificates >/dev/null 2>&1 \
+	apt-get install -y --no-install-recommends curl ca-certificates >/dev/null \
 		|| die "Phase 0b: could not install curl (needed to fetch nvm/Node)"
 	if [ ! -s "$NVM_DIR/nvm.sh" ]; then
 		curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash >/dev/null 2>&1 \
@@ -285,8 +332,6 @@ fi
 #----------------------------------------------------------------------------#
 
 log "Phase 1: installing packages"
-
-export DEBIAN_FRONTEND=noninteractive
 
 CORE_PKGS=(
 	# sudo: moOde's whole privilege model runs on it (sysCmd() = `sudo ...`). A
@@ -730,6 +775,7 @@ install -d -o mpd -g audio /var/lib/cdsp 2>/dev/null || install -d /var/lib/cdsp
 CARGODEB_VER="2.12.1"
 _cdeb_v="$(command -v cargo-deb >/dev/null 2>&1 && cargo-deb --version 2>/dev/null || true)"
 if [[ "$_cdeb_v" != *"$CARGODEB_VER"* ]]; then
+	log "Building cargo-deb $CARGODEB_VER (Rust: long on a small board)"
 	$APT_INSTALL cargo git pkg-config libssl-dev
 	cargo install --root /usr/local --locked --force --version "$CARGODEB_VER" cargo-deb >/dev/null 2>&1 \
 		&& log "Installed cargo-deb $CARGODEB_VER (for the on-demand renderer builds)" \
@@ -787,7 +833,7 @@ if ! dpkg_ver_is caps "$CAPS_MOODE_VER"; then
 			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-caps.log" 2>&1 \
 		&& CAPS_DEB="$(ls "$CAPS_BLD"/caps_${CAPS_MOODE_VER}_*.deb 2>/dev/null | head -1)" \
 		&& [ -n "$CAPS_DEB" ] \
-		&& apt-get install -y --allow-downgrades "$CAPS_DEB" >/dev/null 2>&1; then
+		&& apt-get install -y --allow-downgrades "$CAPS_DEB" >/dev/null; then
 		apt-mark hold caps >/dev/null 2>&1 || true
 		log "Built caps $CAPS_MOODE_VER (12-band parametric EQ)"
 	else
@@ -890,7 +936,7 @@ if [ "$(ashuffle --version 2>/dev/null)" = 'ashuffle version: v3.14.9' ]; then
 	log "Phase 1h: ashuffle v3.14.9 already installed"
 else
 	log "Phase 1h: ashuffle (Random/Shuffle)"
-	$APT_INSTALL meson ninja-build cmake build-essential libmpdclient-dev git >/dev/null 2>&1
+	$APT_INSTALL meson ninja-build cmake build-essential libmpdclient-dev git >/dev/null
 	ASHUF_BLD="$(mktemp -d)"
 	if git clone --depth 1 --recursive --branch v3.14.9 \
 			https://github.com/joshkunz/ashuffle.git "$ASHUF_BLD/src" >/dev/null 2>&1 \
