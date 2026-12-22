@@ -492,9 +492,6 @@ $_select['rotaryenc_off'] .= "<input type=\"radio\" name=\"rotaryenc\" id=\"togg
 $_select['rotenc_params'] = $_SESSION['rotenc_params'];
 
 // OTHER PERIPHERALS
-// GPIO buttons and LCD updater both require Pi GPIO/I2C, absent on x86/other.
-// Hide the whole section there so no empty legend remains.
-$_feat_other_peripherals = isPi() ? '' : 'hide';
 
 // GPIO buttons
 if (isPi() && ($_SESSION['feat_bitmask'] & FEAT_GPIO)) {
