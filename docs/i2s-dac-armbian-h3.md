@@ -16,8 +16,8 @@ an ordinary ALSA card, and you select it as the output device in moOde like a US
 This guide covers the common 6-pin **PCM5102A** board (pins `BCK DATA LRCK GND GND VCC`;
 SCK and the FMT/XSMT/FLT/DEMP pins are already strapped on the board). It was checked
 on an Orange Pi PC Plus running Armbian Trixie, kernel `6.18.35-current-sunxi`, playing
-through moOde (MPD, software volume). With jumper wires it played up to 88.2 kHz at
-32 bits, not above: see the BCK warning in step 5.
+through moOde (MPD, software volume). On this board it plays up to 88.2 kHz at
+32 bits, not above: see the BCK limit in step 5.
 
 ## 1. Wiring
 
@@ -33,7 +33,9 @@ DAC only receives.
 | LRCK    | 28         | PA18 `PCM0_SYNC` (LRCK)  |
 | DATA    | 37         | PA20 `PCM0_DOUT`         |
 
-Wire it with the board powered off. Pin 26 (PA21, `PCM0_DIN`) is the capture input:
+Wire it with the board powered off. Keep a ground on pin 6, next to the 5V pin: with
+the module's grounds moved to pins 25 and 30 instead, a light crackle came out of the
+speakers, even at idle. Pin 26 (PA21, `PCM0_DIN`) is the capture input:
 a DAC doesn't use it, but the overlay still claims it as part of the `i2s0` pin group.
 
 ## 2. Check that the kernel has what it needs
@@ -159,9 +161,9 @@ for r in 44100 48000 88200 96000 176400 192000; do
 done
 ```
 
-**Watch the BCK frequency.** BCK = sample rate × 64 at 32 bits (× 32 at 16 bits). On
-the reference board, wired with Dupont jumper wires, sound stops once BCK goes above
-about 6 MHz, while ALSA and moOde report no error at all:
+**Watch the BCK limit.** BCK = sample rate × 64 at 32 bits (× 32 at 16 bits). On the
+reference board, sound stops once BCK goes above about 6 MHz, while ALSA and moOde
+report no error at all:
 
 | Format              | BCK      | Sound  |
 |---------------------|---------:|--------|
@@ -170,11 +172,14 @@ about 6 MHz, while ALSA and moOde report no error at all:
 | 32 bits, 96 kHz     | 6.14 MHz | silent |
 | 16 bits, 192 kHz    | 6.14 MHz | silent |
 
-The limit follows BCK, not the sample rate or the clock family, which points to the
-wiring (signal integrity) rather than to the driver. Shorter wires, with a ground
-wire next to BCK, are the first thing to try. Until your setup passes the test tone
-at a rate, keep the output at or below the last rate you heard: in moOde, set MPD's
-resampling (or the source material) to 88.2 kHz or lower.
+The limit follows BCK, not the sample rate or the clock family. It is not the
+wiring and not the DAC: three different wirings, and a stronger pin drive
+(`drive-strength = <40>` on `i2s0_pins`, 20 mA by default), gave the same result,
+while the same DAC board on the same wires plays every rate up to 192 kHz on a
+Raspberry Pi. The limit is on the H3 side, and its exact cause is not known. Until
+your board passes the test tone at a rate, keep the output at or below the last
+rate you heard: in moOde, set MPD's resampling (or the source material) to 88.2 kHz
+or lower.
 
 **Card numbers shift.** The new card takes a number before the HDMI card: here HDMI
 moved from card 1 to card 2. If moOde was using a card whose number changed, select
