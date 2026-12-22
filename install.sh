@@ -1269,14 +1269,14 @@ fi
 # Phase 1k2 - shairport-sync + nqptp (AirPlay)
 #----------------------------------------------------------------------------#
 # AirPlay is integrated since moOde 10.3.8: moode-player depends on shairport-sync
-# and Configure > Renderers has no Install button any more. moOde's 5.6.3-1moode1 is
+# and Configure > Renderers has no Install button any more. moOde's 5.8.2-1moode1 is
 # Debian's sid source rebuilt for Trixie with the two debian/ changes of pkgbuild
-# 2975e34 (debhelper-compat 13; no libdaemon/pulseaudio/pipewire/convolution),
+# b93d7b5 (debhelper-compat 13; no libdaemon/pulseaudio/pipewire/convolution),
 # published for arm64 only, so rebuild it the same way. nqptp replays moOde's
 # pkgbuild recipe. A box that already has this moode build or a newer one keeps it.
 # Both units stay disabled: the worker starts them with AirPlay.
-SPS_MOODE_VER="5.6.3-1moode1"
-SPS_DEBIAN_VER="5.6.3-1"
+SPS_MOODE_VER="5.8.2-1moode1"
+SPS_DEBIAN_VER="5.8.2-1"
 SPS_DSC="shairport-sync_$SPS_DEBIAN_VER.dsc"
 NQPTP_MOODE_VER="1.2.9-1moode1"
 NQPTP_GIT_TAG="1.2.9"
