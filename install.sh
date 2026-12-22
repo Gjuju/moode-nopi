@@ -385,6 +385,15 @@ if [ "$INSTALL_LOG2RAM" = auto ]; then
 	esac
 fi
 [ "$INSTALL_LOG2RAM" = 1 ] && OPT_PKGS+=(log2ram)
+# Armbian ships its own RAM log, armbian-ramlog (zram on /var/log, on by
+# default). Stacked with log2ram, /var/log is mounted twice and moOde's "Log to
+# RAM" switch drives the top layer only. Keep log2ram, as on the Pi; ENABLED=false
+# is Armbian's own off switch (armbian-zram-config reads it too). From next boot.
+if [ "$INSTALL_LOG2RAM" = 1 ] && grep -q '^ENABLED=true' /etc/default/armbian-ramlog 2>/dev/null; then
+	sed -i 's/^ENABLED=.*/ENABLED=false/' /etc/default/armbian-ramlog
+	systemctl disable armbian-ramlog >/dev/null 2>&1 || true
+	log "armbian-ramlog disabled: log2ram manages /var/log from the next boot"
+fi
 
 # Keep moOde's own config files on conffile conflicts and never prompt (some
 # moOde configs deployed here, e.g. /etc/alsa/conf.d/20-bluealsa.conf, are also
