@@ -1658,14 +1658,13 @@ workerLog('worker: Encoder params:   ' . $_SESSION['rotenc_params']);
 // GPIO buttons
 workerLog('worker: GPIO buttons:     ' . ($_SESSION['gpio_svc'] == '1' ? 'on' : 'off'));
 // Start LCD updater engine
-// Pi-only: char/graphic LCDs are driven over Pi GPIO/I2C, absent on x86
 if (!isset($_SESSION['lcdup'])) {
 	$_SESSION['lcdup'] = '0';
 }
-if (isPi() && $_SESSION['lcdup'] == '1') {
+if ($_SESSION['lcdup'] == '1') {
 	startLcdUpdater();
 }
-workerLog('worker: LCD updater:      ' . (!isPi() ? 'n/a (non-Pi platform)' : ($_SESSION['lcdup'] == '1' ? 'on' : 'off')));
+workerLog('worker: LCD updater:      ' . ($_SESSION['lcdup'] == '1' ? 'on' : 'off'));
 
 // CoverView toggle state
 if (!isset($_SESSION['toggle_coverview'])) {
