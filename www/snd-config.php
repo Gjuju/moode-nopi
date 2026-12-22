@@ -597,9 +597,9 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 	// The test below is a Pi-model whitelist, so off-Pi it can only ever fail: a non-Pi
 	// session carries pi_modelnum=0 / pi_type=PC and the selector stays disabled forever.
 	// Off-Pi, test what the whitelist stands for instead - a 64-bit capable CPU. Pi
-	// behaviour is untouched.
+	// behaviour is untouched. A 32-bit ARM core with NEON runs the armv7 release too.
 	if (
-		(!isPi() && is64BitCapable()) ||
+		(!isPi() && (is64BitCapable() || hasNeon())) ||
 		$_SESSION['pi_modelnum'] > 2 ||
 		$_SESSION['pi_type'] == 'Zero 2 W' ||
 		$_SESSION['hdwrrev'] == 'Allo USBridge SIG [CM3+ Lite 1GB v1.0]' ||
@@ -616,6 +616,7 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 	$_alsaequal_ctl_disabled = 'disabled';
 	$_cdsp_mode_ctl_disabled = 'disabled';
 }
+$_cdsp_armv7_note_show = (!isPi() && !is64BitCapable() && hasNeon()) ? '' : 'hide';
 
 // CamillaDSP
 $configs = $cdsp->getAvailableConfigs();

@@ -41,6 +41,18 @@ function is64BitCapable() {
 	return $capable;
 }
 
+// 32-bit ARM core with NEON (e.g. Allwinner H3, Cortex-A7). The armv7 CamillaDSP
+// release runs on it; its NEON is single precision only, so the 64-bit float DSP
+// math stays scalar. arm64 reports "asimd" instead and is covered by is64BitCapable().
+function hasNeon() {
+	static $neon = null;
+	if ($neon === null) {
+		$cpuinfo = @file_get_contents('/proc/cpuinfo');
+		$neon = $cpuinfo !== false && preg_match('/^Features\s*:.*\bneon\b/m', $cpuinfo) === 1;
+	}
+	return $neon;
+}
+
 function isPi() {
 	static $isPi = null;
 	if ($isPi === null) {
