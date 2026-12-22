@@ -88,6 +88,30 @@ warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 # The running worker and monitors keep the DB open: wait on a lock, don't fail
 sqlite3() { command sqlite3 -cmd '.timeout 5000' "$@"; }
+# debsrc_dir <source-pkg> <version>: URL of the directory holding the files of a
+# Debian source package version. The pool keeps only the versions a suite still
+# ships, so a pinned one vanishes from it once superseded; snapshot.debian.org
+# keeps every version, under the timestamp the archive first published it.
+debsrc_dir() {
+	local src="$1" ver="$2" sub="${1:0:1}" seen_path
+	[[ $src == lib?* ]] && sub="${src:0:4}"
+	local pool="https://deb.debian.org/debian/pool/main/$sub/$src"
+	if wget -q --spider "$pool/${src}_${ver}.dsc"; then
+		echo "$pool"
+		return 0
+	fi
+	seen_path="$(wget -qO- "https://snapshot.debian.org/mr/package/$src/$ver/srcfiles?fileinfo=1" \
+		| python3 -I -c 'import json, sys
+d = [x for v in json.load(sys.stdin)["fileinfo"].values() for x in v
+     if x["archive_name"] == "debian" and x["name"].endswith(".dsc")]
+x = min(d, key=lambda x: x["first_seen"])
+print(x["first_seen"] + x["path"])' 2>/dev/null)"
+	if [ -z "$seen_path" ]; then
+		echo "debsrc_dir: $src $ver is neither in the Debian pool nor on snapshot.debian.org" >&2
+		return 1
+	fi
+	echo "https://snapshot.debian.org/archive/debian/$seen_path"
+}
 
 for arg in "$@"; do
 	case "$arg" in
@@ -733,9 +757,9 @@ if ! dpkg_ver_is caps "$CAPS_MOODE_VER"; then
 	$APT_INSTALL build-essential dpkg-dev debhelper devscripts fakeroot ladspa-sdk quilt
 	CAPS_BLD="$(mktemp -d)"
 	CAPS_PATCH_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/949f6c740e0726469143d8651c99b3bcfcce1553/packages/caps/caps_12band_eqp.patch"
-	CAPS_DSC_URL="http://deb.debian.org/debian/pool/main/c/caps/caps_0.9.26-1.dsc"
 	if ( cd "$CAPS_BLD" \
-			&& dget -qd -u "$CAPS_DSC_URL" \
+			&& CAPS_DIR="$(debsrc_dir caps 0.9.26-1)" \
+			&& dget -qd -u "$CAPS_DIR/caps_0.9.26-1.dsc" \
 			&& dpkg-source -x caps_0.9.26-1.dsc \
 			&& wget -q -O caps_12band_eqp.patch "$CAPS_PATCH_URL" \
 			&& cd caps-0.9.26 \
@@ -769,7 +793,7 @@ log "Phase 1f: mpd with moOde selective-resample patch"
 
 MPD_MOODE_VER="0.25.2-1moode1"
 MPD_GIT_TAG="v0.25.2"
-MPD_DEBIAN_URL="http://deb.debian.org/debian/pool/main/m/mpd/mpd_0.24.18-1.debian.tar.xz"
+MPD_DEBIAN_VER="0.24.18-1"
 MPD_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/42376995241647b30f0fea1bd40d44a2b0818386/packages/mpd"
 if ! dpkg_ver_is mpd "$MPD_MOODE_VER"; then
 	apt-mark unhold mpd >/dev/null 2>&1 || true   # let the new build replace a held older one
@@ -777,7 +801,8 @@ if ! dpkg_ver_is mpd "$MPD_MOODE_VER"; then
 	MPD_BLD="$(mktemp -d)"
 	if ( cd "$MPD_BLD" \
 			&& git clone -q --depth 1 -b "$MPD_GIT_TAG" https://github.com/MusicPlayerDaemon/MPD.git "mpd-${MPD_GIT_TAG#v}" \
-			&& wget -q -O debian.tar.xz "$MPD_DEBIAN_URL" \
+			&& MPD_DEBIAN_DIR="$(debsrc_dir mpd "$MPD_DEBIAN_VER")" \
+			&& wget -nv -O debian.tar.xz "$MPD_DEBIAN_DIR/mpd_$MPD_DEBIAN_VER.debian.tar.xz" \
 			&& wget -q -O moode_build_options.patch "$MPD_PKGBUILD_URL/moode_build_options.patch" \
 			&& wget -q -O selective_resample_mode.patch "$MPD_PKGBUILD_URL/mpd_0.25.xx_selective_resample_mode.patch" \
 			&& cd "mpd-${MPD_GIT_TAG#v}" \
@@ -1233,9 +1258,8 @@ fi
 # pkgbuild recipe. A box that already has this moode build or a newer one keeps it.
 # Both units stay disabled: the worker starts them with AirPlay.
 SPS_MOODE_VER="5.6.3-1moode1"
-SPS_DSC="shairport-sync_5.6.3-1.dsc"
-SPS_DSC_URLS="https://deb.debian.org/debian/pool/main/s/shairport-sync/$SPS_DSC
-https://snapshot.debian.org/archive/debian/20261125T023159Z/pool/main/s/shairport-sync/$SPS_DSC"
+SPS_DEBIAN_VER="5.6.3-1"
+SPS_DSC="shairport-sync_$SPS_DEBIAN_VER.dsc"
 NQPTP_MOODE_VER="1.2.9-1moode1"
 NQPTP_GIT_TAG="1.2.9"
 NQPTP_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/ae25d67a873855ee5b5b52c8a160fe989ab5094d/packages/nqptp"
@@ -1279,7 +1303,8 @@ if ! moode_ver_ok shairport-sync "$SPS_MOODE_VER"; then
 	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot
 	SPS_BLD="$(mktemp -d)"
 	if ( cd "$SPS_BLD" \
-			&& for u in $SPS_DSC_URLS; do dget -qd -u "$u" && break; done \
+			&& SPS_DIR="$(debsrc_dir shairport-sync "$SPS_DEBIAN_VER")" \
+			&& dget -qd -u "$SPS_DIR/$SPS_DSC" \
 			&& dpkg-source -x "$SPS_DSC" \
 			&& cd "shairport-sync-${SPS_MOODE_VER%%-*}" \
 			&& sed -i 's/debhelper-compat (= 14)/debhelper-compat (= 13)/' debian/control \
