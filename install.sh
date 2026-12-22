@@ -1629,14 +1629,24 @@ grep -q '^PRETTY_HOSTNAME=' /etc/machine-info 2>/dev/null \
 # Raspbian one lacks. Insert just the rule instead. High blast radius (a bad
 # pam.d/sudo kills every sysCmd), so back up, edit, re-test sudo through runuser
 # (which does NOT go through pam-sudo, so a restore is always possible) and roll
-# back on failure. Idempotent, keyed on the rule text.
+# back on failure. Re-test only what passed before the edit: a player whose sudo
+# asks for a password fails `sudo -n` either way. Idempotent, keyed on the rule.
 PAM_SUDO=/etc/pam.d/sudo
 PAM_RULE='session [success=1 default=ignore] pam_succeed_if.so quiet uid = 0 user = root'
+# sudo_n_users: the users among www-data and the player whose `sudo -n` works
+sudo_n_users() {
+	local u
+	for u in www-data "$PLAYER_USER"; do
+		runuser -u "$u" -- sudo -n true 2>/dev/null && printf '%s ' "$u"
+	done
+	return 0
+}
 if [ -f "$PAM_SUDO" ] && ! grep -qF "$PAM_RULE" "$PAM_SUDO" \
 		&& grep -q '^@include common-session-noninteractive' "$PAM_SUDO"; then
+	PAM_SUDO_N="$(sudo_n_users)"
 	cp -a "$PAM_SUDO" "$PAM_SUDO.moode-bak"
 	sed -i "/^@include common-session-noninteractive/i $PAM_RULE" "$PAM_SUDO"
-	if runuser -u "$PLAYER_USER" -- sudo -n true 2>/dev/null && runuser -u www-data -- sudo -n true 2>/dev/null; then
+	if [[ $PAM_SUDO_N == *www-data* ]] && [ "$(sudo_n_users)" = "$PAM_SUDO_N" ]; then
 		log "pam.d/sudo: suppressed root-session log spam (sudo still works)"
 	else
 		cp -a "$PAM_SUDO.moode-bak" "$PAM_SUDO"
