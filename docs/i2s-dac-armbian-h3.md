@@ -16,7 +16,8 @@ an ordinary ALSA card, and you select it as the output device in moOde like a US
 This guide covers the common 6-pin **PCM5102A** board (pins `BCK DATA LRCK GND GND VCC`;
 SCK and the FMT/XSMT/FLT/DEMP pins are already strapped on the board). It was checked
 on an Orange Pi PC Plus running Armbian Trixie, kernel `6.18.35-current-sunxi`, playing
-through moOde (MPD, software volume).
+through moOde (MPD, software volume). With jumper wires it played up to 88.2 kHz at
+32 bits, not above: see the BCK warning in step 5.
 
 ## 1. Wiring
 
@@ -146,7 +147,34 @@ for f in S16_LE S24_LE S32_LE; do for r in 44100 48000 88200 96000 176400 192000
 done; done
 ```
 
-On the reference board, all 18 combinations pass.
+On the reference board, all 18 combinations pass. **Silence only proves that the
+driver accepts the rate, not that the DAC plays it.** Check by ear with a quiet test
+tone: 1 kHz at -40 dBFS, 4 s per rate. Pause playback in moOde first so that the card
+is free, and set your amplifier to a normal listening level:
+
+```bash
+for r in 44100 48000 88200 96000 176400 192000; do
+  python3 -c "import math,struct,sys;A=int(0.01*2**31);sys.stdout.buffer.write(b''.join(struct.pack('<ii',v,v) for v in (int(A*math.sin(2*math.pi*1000*i/$r)) for i in range(4*$r))))" \
+    | aplay -q -D hw:1,0 -t raw -c 2 -f S32_LE -r $r && echo "played $r"; sleep 2
+done
+```
+
+**Watch the BCK frequency.** BCK = sample rate × 64 at 32 bits (× 32 at 16 bits). On
+the reference board, wired with Dupont jumper wires, sound stops once BCK goes above
+about 6 MHz, while ALSA and moOde report no error at all:
+
+| Format              | BCK      | Sound  |
+|---------------------|---------:|--------|
+| 32 bits, 88.2 kHz   | 5.64 MHz | yes    |
+| 16 bits, 96 kHz     | 3.07 MHz | yes    |
+| 32 bits, 96 kHz     | 6.14 MHz | silent |
+| 16 bits, 192 kHz    | 6.14 MHz | silent |
+
+The limit follows BCK, not the sample rate or the clock family, which points to the
+wiring (signal integrity) rather than to the driver. Shorter wires, with a ground
+wire next to BCK, are the first thing to try. Until your setup passes the test tone
+at a rate, keep the output at or below the last rate you heard: in moOde, set MPD's
+resampling (or the source material) to 88.2 kHz or lower.
 
 **Card numbers shift.** The new card takes a number before the HDMI card: here HDMI
 moved from card 1 to card 2. If moOde was using a card whose number changed, select
