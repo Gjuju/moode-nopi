@@ -41,11 +41,12 @@ on a Pi.
 The **Debian 13 "Trixie" family** only (Debian, Armbian Trixie). Ubuntu and
 other distributions are not supported. Reference machines:
 
-| Board                          | Arch  | OS                 |
-| ------------------------------ | ----- | ------------------ |
-| Intel N4000 mini-PC            | amd64 | Debian 13 (Trixie) |
-| Orange Pi 3 LTS (Allwinner H6) | arm64 | Armbian Trixie     |
-| Orange Pi+ 2E (Allwinner H3)   | armhf | Armbian Trixie     |
+| Board                            | Arch  | OS                 |
+| -------------------------------- | ----- | ------------------ |
+| Intel N4000 mini-PC              | amd64 | Debian 13 (Trixie) |
+| Orange Pi 3 LTS (Allwinner H6)   | arm64 | Armbian Trixie     |
+| Orange Pi+ 2E (Allwinner H3)     | armhf | Armbian Trixie     |
+| Orange Pi PC Plus (Allwinner H3) | armhf | Armbian Trixie     |
 
 On a real Raspberry Pi, use the [official moOde image](https://moodeaudio.org/)
 instead.
