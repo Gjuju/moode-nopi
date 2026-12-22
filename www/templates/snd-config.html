@@ -459,6 +459,9 @@
 
 		<div class="config-horiz-rule">General Purpose DSP</div>
 		<div class="control-group">
+			<span class="config-help-static $_cdsp_armv7_note_show">
+				Note: 32-bit ARM CPU. NEON does not speed up the 64-bit float calculations, long convolution filters may exceed the CPU.
+			</span>
 			<label class="control-label" for="cdsp-mode">CamillaDSP</label>
 			<div class="controls">
 				<select id="cdsp-mode" class="config-select-large" name="cdsp_mode" onchange="autoClick('#btn-set-cdsp-mode');" $_cdsp_mode_ctl_disabled>
