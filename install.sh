@@ -3237,6 +3237,9 @@ reboot_reasons() {
 			[[ "$ancestors" == *" $p "* ]] || cat "/proc/$p/comm" 2>/dev/null
 		done | sort -u | tr '\n' ' ' || true)"
 	[ -n "$procs" ] && echo "replaced libraries still in use by: $procs"
+	# Two RAM logs stacked on /var/log (one switched off, still mounted): the
+	# lower layer is gone only after a boot.
+	[ "$(findmnt -rn -o TARGET | grep -cx /var/log)" -gt 1 ] && echo "/var/log is mounted more than once (stacked RAM logs)"
 	return 0
 }
 pkg_reboot_flag() {
