@@ -88,6 +88,11 @@ warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 # The running worker and monitors keep the DB open: wait on a lock, don't fail
 sqlite3() { command sqlite3 -cmd '.timeout 5000' "$@"; }
+# kernel_tree_gone: the running kernel's module tree is gone while another
+# kernel's is installed (upgraded, reboot pending): nothing modprobes any more.
+kernel_tree_gone() {
+	[ ! -d "/lib/modules/$(uname -r)" ] && [ -n "$(ls -A /lib/modules 2>/dev/null)" ]
+}
 # debsrc_dir <source-pkg> <version>: URL of the directory holding the files of a
 # Debian source package version. The pool keeps only the versions a suite still
 # ships, so a pinned one vanishes from it once superseded; snapshot.debian.org
@@ -138,6 +143,10 @@ log "Phase 0: preflight checks"
 # Must run as root. On a minimal Debian sudo may be absent and the player user
 # not yet a sudoer (we add them), so the first run needs `su` / a root shell.
 [ "$(id -u)" -eq 0 ] || die "Run as root: 'sudo $0' or, on a fresh minimal Debian without sudo, 'su -c \"$0 $*\"'"
+
+# A kernel upgraded without a reboot: modules (nfsd, filesystem drivers...) no
+# longer load, so units fail half-way and driver detection goes wrong.
+kernel_tree_gone && die "Kernel $(uname -r) is running but /lib/modules only has: $(ls /lib/modules | paste -sd' ') (kernel upgraded, reboot pending). Reboot, then re-run $0"
 
 # Debian 13 "Trixie" family ONLY (Debian, Armbian, Raspberry Pi OS). Other bases
 # break pinned source builds on their newer toolchains (CMake 4 vs ashuffle's
@@ -3160,7 +3169,11 @@ reboot_reasons() {
 	local kver pver procs ancestors p
 	kver="$(uname -v | sed -n 's/.* Debian \([^ ]*\) .*/\1/p')"
 	pver="$(dpkg-query -W -f='${Version}' "linux-image-$(uname -r)" 2>/dev/null || true)"
-	[ -n "$kver" ] && [ -n "$pver" ] && [ "$kver" != "$pver" ] && echo "kernel $kver -> $pver"
+	if [ -n "$kver" ] && [ -n "$pver" ] && [ "$kver" != "$pver" ]; then
+		echo "kernel $kver -> $pver"
+	elif kernel_tree_gone; then   # no Debian build string to compare (e.g. Armbian)
+		echo "kernel $(uname -r) -> $(ls /lib/modules | paste -sd' ')"
+	fi
 	# Skip this script's own ancestors (the sudo that launched it, its shell...):
 	# they exit with the install, so an upgraded sudo or libc must not flag them.
 	ancestors=" "
