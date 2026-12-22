@@ -211,6 +211,11 @@ update always runs with `--upgrade`.
 - **One codebase, Pi-identical behaviour.** Platform differences are resolved at
   runtime via `isPi()`; Pi-only features (config.txt overlays, GPIO/I2S HATs,
   LED/fan, external antenna…) are hidden or skipped automatically on a PC.
+- **I2S DAC on an Armbian board.** The I2S device section of Configure > Audio is
+  hidden off-Pi, but on an SBC you can still wire an I2S DAC: you enable the SoC's I2S
+  controller with a device-tree overlay, and the DAC becomes an ordinary output device.
+  See the worked example (Orange Pi PC Plus + PCM5102A, to adapt to your hardware) in
+  [docs/i2s-dac-armbian-h3.md](docs/i2s-dac-armbian-h3.md).
 - **Log to RAM (log2ram).** Configure > System's "Log to RAM" control spares a
   flash-based root filesystem from `/var/log` write wear. The installer enables it
   automatically when the root filesystem sits on an SD card / eMMC (`mmcblk*`,
