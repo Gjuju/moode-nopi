@@ -1018,9 +1018,11 @@ fi
 # The `type meter` s16 scope - what libpeppyalsa (Phase 1g) taps - returns -EINVAL
 # for every format it cannot convert to S16 (DSD, 3-byte packed, float), yet any
 # other scope still reaches the buffer it then never allocated and assert()s on
-# it: the application dies (MPD SIGABRTs mid-track on native DSD). Three patches:
-# read silence instead of aborting, recover a DSD level by bit density, and the
-# two fixes the alsa-lib maintainer added on top when merging (95207e71, 7647c08e).
+# it: the application dies (MPD SIGABRTs mid-track on native DSD). Four patches:
+# read silence instead of aborting, recover a DSD level by bit density, the two
+# fixes the alsa-lib maintainer added on top when merging (95207e71, 7647c08e),
+# and levels for float, 3-byte packed, 20 bit and IEC958 (MPD 0.25 decodes AAC to
+# float: with plughw behind the meter, the needles read silence).
 #
 # Mirrors moOde's recipe (pkgbuild packages/alsa-lib/build.sh, PRs #24+#25): same
 # patches, marker greps, `moodeN` suffix and hold. Built the way that recipe
@@ -1038,7 +1040,7 @@ log "Phase 1j: alsa-lib with the PCM meter scope patches"
 # Bumped BY HAND when the patch files change (as moOde does). Together with the
 # distro's own version this is the whole rebuild trigger: an --update on an
 # unchanged Debian rebuilds nothing.
-ALSA_MOODE_REV="moode2"
+ALSA_MOODE_REV="moode3"
 ALSA_PATCH_TESTED="1.2.16.1"
 ALSA_GIT="https://github.com/alsa-project/alsa-lib.git"
 
@@ -1157,12 +1159,17 @@ else
 			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_dsd_levels.patch \
 			&& patch -p1 < "$REPO_DIR/patches/alsa_lib_scope_followups.patch" \
 			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_followups.patch \
+			&& patch -p1 < "$REPO_DIR/patches/alsa_lib_scope_more_formats.patch" \
+			&& EDITOR=/bin/true dpkg-source --commit . alsa_lib_scope_more_formats.patch \
 			&& grep -q 's16->silent' src/pcm/pcm_meter.c \
 			&& grep -q 'dsd_frame_bits' src/pcm/pcm_meter.c \
 			&& grep -q 's16->dsd_shift = 0' src/pcm/pcm_meter.c \
+			&& grep -q 's16_float_decode' src/pcm/pcm_meter.c \
+			&& grep -q 's16->getput = 1' src/pcm/pcm_meter.c \
+			&& grep -q 's16_iec958_decode' src/pcm/pcm_meter.c \
 			&& DEBFULLNAME='moode-nopi' DEBEMAIL='moode-nopi@localhost' \
 				dch -b --newversion "$ALSA_TARGET_VER" \
-				'Added PCM meter scope patches: no abort on unconvertible formats, DSD levels, upstream follow-up fixes' \
+				'Added PCM meter scope patches: no abort on unconvertible formats, DSD levels, upstream follow-up fixes, more formats' \
 			&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
 			&& dpkg-buildpackage -b -us -uc ) > "$REPO_DIR/build-alsa-lib.log" 2>&1; then
 		# Replace only what this host already runs: libasound2t64, libasound2-data,
@@ -1216,7 +1223,7 @@ else
 					| awk '{n = split($2, p, "/"); printf "%s=%.12s ", p[n], $1}')"
 				printf 'packages: %s\n' "${_alsa_pkgs[*]}"
 			} > "$NOPI_BUILT_DIR/alsa-lib"
-			log "Built alsa-lib $ALSA_TARGET_VER (meter scope: no abort, DSD levels) -> ${_alsa_pkgs[*]}"
+			log "Built alsa-lib $ALSA_TARGET_VER (meter scope: no abort, DSD levels, more formats) -> ${_alsa_pkgs[*]}"
 			log "  record: $NOPI_BUILT_DIR/alsa-lib"
 			alsa_retire_dsd_override
 		else
