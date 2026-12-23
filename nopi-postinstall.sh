@@ -37,6 +37,7 @@ NOPI_PI_STEPS=(
 	r1038-source-ctl-rename
 	r1038-spotify-svc-off
 	r1038-radio-orphans
+	r1039-eq-table
 )
 
 # Upstream import_stations(), update mode
@@ -196,6 +197,18 @@ pi_r1038_radio_orphans() {
 			"/var/local/www/imagesw/radio-logos/thumbs/$_n".* "/var/local/www/imagesw/radio-logos/thumbs/${_n}_sm".* \
 			"/var/lib/mpd/music/RADIO/$_n".pls
 	done
+}
+
+# r1039: the CamillaDSP Equalizer curves table (cfg_eq), as the pkgbuild
+# postinstall block sent with the moOde PR: created with the factory curves,
+# which never overwrite an existing curve.
+pi_r1039_eq_table() {
+	{
+		echo "BEGIN;"
+		echo "CREATE TABLE IF NOT EXISTS cfg_eq (id INTEGER PRIMARY KEY, curve_name CHAR (32), settings TEXT, active BOOLEAN);"
+		grep "^INSERT INTO cfg_eq " "$SQLDB_SCHEMA" | sed 's/^INSERT INTO/INSERT OR IGNORE INTO/'
+		echo "COMMIT;"
+	} | sqlite3 -bail "$SQLDB" >/dev/null 2>&1
 }
 
 #------------------------------------------------------------------------------#
