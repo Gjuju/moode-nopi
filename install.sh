@@ -85,7 +85,7 @@ SQLDB_SCHEMA="$REPO_DIR/var/local/www/db/moode-sqlite3.db.sql"
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
-die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
+die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; NOPI_DIED=1; exit 1; }
 # The running worker and monitors keep the DB open: wait on a lock, don't fail
 sqlite3() { command sqlite3 -cmd '.timeout 5000' "$@"; }
 # kernel_tree_gone: the running kernel's module tree is gone while another
@@ -169,6 +169,23 @@ done
 # holds moOde's RUNTIME logs). Override with INSTALL_LOG=/path ./install.sh.
 INSTALL_LOG="${INSTALL_LOG:-$REPO_DIR/install-nopi.log}"
 exec > >(tee "$INSTALL_LOG") 2>&1
+
+# set -e stops the run on any unchecked failure without a word: the ERR trap
+# keeps where, on_exit says it (not after die, which already did). It also stops
+# the heartbeat and drops the apt config set up in Phase 0.
+on_exit() {
+	local rc=$?
+	rm -f /run/nopi-apt.conf 2>/dev/null || true
+	if [ -n "${HEARTBEAT_PID:-}" ]; then
+		pkill -P "$HEARTBEAT_PID" 2>/dev/null || true
+		kill "$HEARTBEAT_PID" 2>/dev/null || true
+	fi
+	if [ "$rc" != 0 ] && [ -z "${NOPI_DIED:-}" ]; then
+		printf '\033[1;31m[x]\033[0m install.sh stopped on an unexpected error (exit %s)%s\n' "$rc" "${NOPI_ERR:+, at $NOPI_ERR}" >&2
+	fi
+}
+trap on_exit EXIT
+trap 'NOPI_ERR="line $LINENO: $BASH_COMMAND"' ERR
 printf '\033[1;32m==>\033[0m install log: %s (%s)\n' "$INSTALL_LOG" "$(date '+%Y-%m-%d %H:%M:%S')"
 
 #----------------------------------------------------------------------------#
@@ -189,7 +206,6 @@ printf 'DPkg::Lock::Timeout "600";\n' > /run/nopi-apt.conf
 export APT_CONFIG=/run/nopi-apt.conf
 heartbeat &
 HEARTBEAT_PID=$!
-trap 'rm -f /run/nopi-apt.conf; pkill -P "$HEARTBEAT_PID" 2>/dev/null || true; kill "$HEARTBEAT_PID" 2>/dev/null || true' EXIT
 
 # A kernel upgraded without a reboot: modules (nfsd, filesystem drivers...) no
 # longer load, so units fail half-way and driver detection goes wrong.
@@ -693,7 +709,7 @@ fi
 #    is kept.
 CDSP_PLUGIN_DIR="$(pkg-config --variable=libdir alsa 2>/dev/null)/alsa-lib"
 ACDSP_SO="$CDSP_PLUGIN_DIR/libasound_module_pcm_cdsp.so"
-ACDSP_TIP=$(git ls-remote https://github.com/bitkeeper/alsa_cdsp.git refs/heads/fixes/bookworm_cargs_empty 2>/dev/null | cut -c1-12)
+ACDSP_TIP=$(git ls-remote https://github.com/bitkeeper/alsa_cdsp.git refs/heads/fixes/bookworm_cargs_empty 2>/dev/null | cut -c1-12) || true
 ACDSP_REF="fixes/bookworm_cargs_empty+fmtfix+$ACDSP_TIP"
 if [ -z "$ACDSP_TIP" ] && [ -f "$ACDSP_SO" ]; then
 	log "alsa-cdsp: GitHub unreachable, keeping the installed plugin"
@@ -904,7 +920,7 @@ fi
 PEPPY_LIB="/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null)/libpeppyalsa.so"
 PEPPY_URL="https://github.com/project-owner/peppyalsa.git"
 PEPPY_STAMP="$NOPI_BUILT_DIR/peppy-alsa"
-PEPPY_REF="$(git ls-remote "$PEPPY_URL" refs/heads/master 2>/dev/null | cut -f1)"
+PEPPY_REF="$(git ls-remote "$PEPPY_URL" refs/heads/master 2>/dev/null | cut -f1)" || true
 if [ "$INSTALL_LOCALDISPLAY" = 1 ]; then
 	if [ -z "$PEPPY_REF" ] && [ -f "$PEPPY_LIB" ]; then
 		log "Phase 1g: peppyalsa upstream unreachable, keeping the installed plugin"
@@ -1610,7 +1626,7 @@ fi
 
 # Crossfeed (bs2b): moOde's crossfeed.conf hardcodes the arm64 LADSPA path.
 # Repoint it at THIS host's multiarch dir (a no-op on arm64/Armbian).
-BS2B_SO="$(dpkg -L bs2b-ladspa 2>/dev/null | grep -m1 '/ladspa/bs2b.so')"
+BS2B_SO="$(dpkg -L bs2b-ladspa 2>/dev/null | grep -m1 '/ladspa/bs2b.so')" || true
 if [ -n "$BS2B_SO" ] && [ -f /etc/alsa/conf.d/crossfeed.conf ]; then
 	sed -i "s|/usr/lib/aarch64-linux-gnu/ladspa/|$(dirname "$BS2B_SO")/|" /etc/alsa/conf.d/crossfeed.conf
 	log "Crossfeed LADSPA path -> $(dirname "$BS2B_SO")/"
