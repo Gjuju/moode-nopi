@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../inc/common.php';
 require_once __DIR__ . '/../inc/session.php';
 require_once __DIR__ . '/../inc/cdsp.php';
+require_once __DIR__ . '/../inc/eq.php';
 require_once __DIR__ . '/../inc/mpd.php';
 
 chkVariables($_GET);
@@ -38,7 +39,7 @@ switch ($_GET['cmd']) {
 				$curve = $eq->sanitize(json_decode($_POST['settings'], true));
 				$curve['name'] = $eq->getCurves()[$eq->getActiveId()];
 				$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
-				$cdsp->previewEqualizer($curve);
+				$eq->previewConfig($cdsp, $curve);
 				unset($cdsp);
 			}
 		}
