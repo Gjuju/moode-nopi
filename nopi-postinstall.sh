@@ -39,6 +39,7 @@ NOPI_PI_STEPS=(
 	r1038-radio-orphans
 	r1039-headbox-dpkg-old
 	r1039-stations
+	r1039-eq-table
 	nopi-upmpdcli-repo
 )
 
@@ -211,6 +212,18 @@ pi_r1039_headbox_dpkg_old() {
 # published the final 10.3.8 zip (2026-12-04) catch up here
 pi_r1039_stations() {
 	nopi_pi_import_stations "https://dl.cloudsmith.io/public/moodeaudio/m8y/raw/files/moode-stations-update_10.3.9.zip"
+}
+
+# r1039: the CamillaDSP Equalizer curves table (cfg_eq), as the pkgbuild
+# postinstall block sent with the moOde PR: created with the factory curves,
+# which never overwrite an existing curve.
+pi_r1039_eq_table() {
+	{
+		echo "BEGIN;"
+		echo "CREATE TABLE IF NOT EXISTS cfg_eq (id INTEGER PRIMARY KEY, curve_name CHAR (32), settings TEXT, active BOOLEAN);"
+		grep "^INSERT INTO cfg_eq " "$SQLDB_SCHEMA" | sed 's/^INSERT INTO/INSERT OR IGNORE INTO/'
+		echo "COMMIT;"
+	} | sqlite3 -bail "$SQLDB" >/dev/null 2>&1
 }
 
 #------------------------------------------------------------------------------#
