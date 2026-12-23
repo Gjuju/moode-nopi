@@ -96,9 +96,6 @@ class CamillaDsp {
         }
     }
 
-    /**
-     * Set in the alsa_cdsp config the camilladsp config file to use
-     */
     // CamillaDSP can only be used on 64-bit capable ARM7
     static function isSupported() {
         // Off-Pi the Pi-model whitelist always fails: test the CPU it stands for (64-bit, or a 32-bit ARM core with NEON)
@@ -109,6 +106,9 @@ class CamillaDsp {
             $_SESSION['hdwrrev'] == 'Pi-2B 1.2 1GB';
     }
 
+    /**
+     * Set in the alsa_cdsp config the camilladsp config file to use
+     */
     function selectConfig($configName) {
         if ($configName != 'custom' && $configName != 'off' && $configName != '') {
             if ($configName == '__quick_convolution__.yml') {
