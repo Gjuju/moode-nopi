@@ -36,6 +36,7 @@ $postedSettings = isset($_POST['curve_settings']) ? json_decode($_POST['curve_se
 
 if (isset($_POST['save']) && $_POST['save'] == '1' && $curveId && is_array($postedSettings)) {
 	$eq->saveCurve($curveId, $postedSettings);
+	$eq->writeConfig();
 	$cdsp->activateConfig(Eq::CONFIG_FILE, Eq::CONFIG_FILE);
 	$_SESSION['notify']['title'] = NOTIFY_TITLE_INFO;
 	$_SESSION['notify']['msg'] = 'Curve saved.';

@@ -5,6 +5,7 @@
  * Copyright 2026 @Gjuju
 */
 
+require_once __DIR__ . '/cdsp.php';
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/peripheral.php';
 require_once __DIR__ . '/sql.php';
@@ -47,9 +48,42 @@ class Eq {
 		$newMode = $newCurve == 0 ? 'off' : self::CONFIG_FILE;
 		if ($newCurve != 0) {
 			$this->setActive($newCurve);
+			$this->writeConfig();
 		}
 		phpSession('write', 'camilladsp', $newMode);
 		$cdsp->activateConfig($newMode, $currentMode);
+	}
+
+	// Generate the CamillaDSP config of a curve (the active one by default), with the moOde devices
+	function writeConfig($curve = null) {
+		$cdsp = new CamillaDsp(self::CONFIG_FILE, $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
+		$cdsp->newConfig(self::CONFIG_FILE);
+		$this->writeFilters($cdsp->getCurrentConfigFileName(), $curve ?? $this->getCurve($this->getActiveId()));
+		$cdsp->setPlaybackDevice($_SESSION['cardnum'], $_SESSION['alsa_output_mode']);
+	}
+
+	// Apply a curve being edited: keep the devices of the config, then reload it
+	function previewConfig($cdsp, $curve) {
+		$this->writeFilters($cdsp->getConfigsLocationsFileName() . self::CONFIG_FILE, $curve);
+		$cdsp->reloadConfig();
+	}
+
+	private function writeFilters($configFileName, $curve) {
+		$ymlCfg = yaml_parse_file($configFileName);
+		$ymlCfg['title'] = 'Equalizer';
+		$ymlCfg['description'] = 'Equalizer curve: ' . ($curve['name'] ?? 'none');
+		$ymlCfg['filters'] = array('mastergain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
+		$names = array('mastergain');
+		foreach ($curve['bands'] ?? array() as $i => $band) {
+			$name = 'band_' . ($i + 1);
+			$ymlCfg['filters'][$name] = self::filterConfig($band);
+			$names[] = $name;
+		}
+		$ymlCfg['pipeline'] = array(
+			array('type' => 'Filter', 'channels' => array(0), 'names' => $names),
+			array('type' => 'Filter', 'channels' => array(1), 'names' => $names));
+		$yaml = preg_replace('/^---\s*\R/', '', yaml_emit($ymlCfg));
+		file_put_contents($configFileName, preg_replace('/\R\.\.\.\s*$/', "\n", $yaml));
 	}
 
 	// id => name
