@@ -1990,6 +1990,26 @@ rm -f /etc/systemd/network/10-netplan-*.link /etc/systemd/network/10-netplan-*.n
 # NetworkManager-wait-online already gates network-online.target.
 systemctl disable --now systemd-networkd-wait-online.service >/dev/null 2>&1 || true
 systemctl mask systemd-networkd-wait-online.service >/dev/null 2>&1 || true
+# Same wait, called directly from other units' drop-ins (Armbian forces it on
+# apt-daily-upgrade): set aside any drop-in made only of that wait, so the unit
+# falls back to its packaged ExecStartPre; a drop-in that sets more is left alone.
+nwo_dropins=0
+for f in /etc/systemd/system/*.d/*.conf; do
+	[ -f "$f" ] || continue
+	case "$f" in /etc/systemd/system/systemd-networkd-wait-online.service.d/*) continue ;; esac
+	grep -q 'systemd-networkd-wait-online' "$f" || continue
+	if grep -Ev '^[[:space:]]*($|[#;]|\[Service\]|Exec[A-Za-z]*=[[:space:]]*$|Exec[A-Za-z]*=.*systemd-networkd-wait-online)' "$f" | grep -q .; then
+		log "Left $f as is: it sets more than the networkd wait"
+		continue
+	fi
+	mv -f "$f" "$f.moode-disabled"
+	log "Set aside $f (networkd wait; NetworkManager owns the NICs)"
+	nwo_dropins=1
+done
+if [ "$nwo_dropins" = 1 ]; then
+	systemctl daemon-reload
+	systemctl reset-failed >/dev/null 2>&1 || true
+fi
 
 # Make sure NM treats nothing as unmanaged (cloud images mark the networkd NIC so).
 install -d -m 755 /etc/NetworkManager/conf.d
