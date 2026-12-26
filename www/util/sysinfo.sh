@@ -94,7 +94,9 @@ SYSTEM_PARAMETERS() {
 AUDIO_PARAMETERS() {
 	ALSAVER="$(dpkg -l | awk '/libasound2t64:/ {print $3}')"
  	SOXVER="$(dpkg -l | awk '/libsoxr0:/ {print $3}')"
-	CDSPVER="$(dpkg -s camilladsp | grep Version: | cut -d' ' -f2)"
+	CDSPVER="$(dpkg -s camilladsp 2>/dev/null | grep Version: | cut -d' ' -f2)"
+	# Installed as a release binary, not a package, off the Pi
+	[[ -z "$CDSPVER" ]] && CDSPVER="$(camilladsp --version 2>/dev/null | cut -d' ' -f2)"
 	ALSA_CDSP_VER="$(dpkg -l | awk '/alsa-cdsp/ {print $3}')"
 	BITS="$(cat /proc/asound/card0/pcm0p/sub0/hw_params | grep -w format | cut -f 2 -d " ")"
 	RATE="$(cat /proc/asound/card0/pcm0p/sub0/hw_params | grep -w rate | cut -f 2 -d " ")"
