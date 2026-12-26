@@ -676,7 +676,7 @@ fi
 
 log "Phase 1c: CamillaDSP (DSP / parametric EQ)"
 
-CDSP_VER="4.1.3"
+CDSP_VER="5.0.0-beta.3"
 case "$(dpkg --print-architecture)" in
 	amd64) CDSP_ASSET="camilladsp-linux-amd64.tar.gz" ;;
 	arm64) CDSP_ASSET="camilladsp-linux-aarch64.tar.gz" ;;
@@ -732,13 +732,19 @@ elif [ ! -f "$ACDSP_SO" ] || [ "$(cat "$NOPI_BUILT_DIR/alsa-cdsp" 2>/dev/null)" 
 	rm -rf "$CDSP_BLD"
 fi
 
-# 3) Python CamillaDSP stack + camillagui. All three are moOde noarch .debs
-#    (Architecture: all - Python lib, static React build, Python backend), so the
-#    Pi's own packages install as-is here: no npm build, no pip. matplotlib is
+# 3) Python CamillaDSP stack + camillagui, from moOde's own .debs. matplotlib is
 #    used at runtime by python3-camilladsp-plot but not declared by its .deb, so
 #    apt it explicitly. camillagui lands in /opt/camillagui, worker-managed.
-PYCDSP_VER="4.0.0-1moode1"; PYCDSPPLOT_VER="4.1.0-1moode1"; CAMILLAGUI_VER="4.1.0-1moode1"
-if [ ! -d /opt/camillagui ] || ! dpkg_ver_is python3-camilladsp "$PYCDSP_VER" \
+#    Since 5.0 its .deb is still tagged "all" but holds an arm64 binary: other
+#    architectures get the upstream release binary of the same version over it.
+PYCDSP_VER="5.0.0-1moode1~dev3"; PYCDSPPLOT_VER="4.1.0-1moode1"; CAMILLAGUI_VER="5.0.0-1moode1~dev5"
+CAMILLAGUI_TAG="v5.0.0-beta.3"
+case "$(dpkg --print-architecture)" in
+	amd64) CG_ASSET="camillagui_linux_amd64.tar.gz" ;;
+	armhf) CG_ASSET="camillagui_linux_armv7.tar.gz" ;;
+	*)     CG_ASSET="" ;;
+esac
+if [ ! -d /opt/camillagui ] || ! /opt/camillagui/camillagui --version >/dev/null 2>&1 || ! dpkg_ver_is python3-camilladsp "$PYCDSP_VER" \
 		|| ! dpkg_ver_is python3-camilladsp-plot "$PYCDSPPLOT_VER" || ! dpkg_ver_is camillagui "$CAMILLAGUI_VER"; then
 	$APT_INSTALL python3-aiohttp python3-websocket python3-jsonschema python3-numpy \
 		python3-yaml python3-mpd python3-matplotlib
@@ -747,8 +753,13 @@ if [ ! -d /opt/camillagui ] || ! dpkg_ver_is python3-camilladsp "$PYCDSP_VER" \
 	if curl -fsSL -o "$CG_TMP/1.deb" "$CG_POOL/p/py/python3-camilladsp_${PYCDSP_VER}/python3-camilladsp_${PYCDSP_VER}_all.deb" \
 		&& curl -fsSL -o "$CG_TMP/2.deb" "$CG_POOL/p/py/python3-camilladsp-plot_${PYCDSPPLOT_VER}/python3-camilladsp-plot_${PYCDSPPLOT_VER}_all.deb" \
 		&& curl -fsSL -o "$CG_TMP/3.deb" "$CG_POOL/c/ca/camillagui_${CAMILLAGUI_VER}/camillagui_${CAMILLAGUI_VER}_all.deb" \
-		&& dpkg -i --force-confold "$CG_TMP/1.deb" "$CG_TMP/2.deb" "$CG_TMP/3.deb" >/dev/null 2>&1; then
-		log "Installed CamillaDSP python stack + camillagui (moOde noarch .debs)"
+		&& { [ -z "$CG_ASSET" ] || { curl -fsSL "https://github.com/HEnquist/camillagui-backend/releases/download/${CAMILLAGUI_TAG}/${CG_ASSET}" \
+			| tar -xz -C "$CG_TMP" ./camillagui 2>/dev/null && [ -f "$CG_TMP/camillagui" ]; }; } \
+		&& dpkg -i --force-confold "$CG_TMP/1.deb" "$CG_TMP/2.deb" "$CG_TMP/3.deb" >/dev/null 2>&1 \
+		&& { [ -z "$CG_ASSET" ] || install -m 755 "$CG_TMP/camillagui" /opt/camillagui/camillagui; }; then
+		# 5.0 reads the stylesheet moOde sets the accent color in from config/
+		ln -sfn ../build/css-variables.css /opt/camillagui/config/css-variables.css
+		log "Installed CamillaDSP python stack + camillagui (moOde .debs)"
 	else
 		warn "camillagui / python3-camilladsp .deb install failed (CDSP GUI / volume sync degraded)"
 	fi
@@ -760,7 +771,7 @@ fi
 
 # 4) mpd2cdspvolume (optional MPD<->CamillaDSP volume sync; worker starts/stops the
 #    service per cfg). Pure-Python: scripts + service unit + tmpfiles + config.
-M2C_VER="2.0.0"
+M2C_VER="3.0.0"
 if nopi_need_build mpd2cdspvolume "$M2C_VER" "$([ -x /usr/local/bin/mpd2cdspvolume ] && echo 1 || echo 0)"; then
 	M2C_TMP="$(mktemp -d)"
 	if git clone -q -b "v${M2C_VER}" \
