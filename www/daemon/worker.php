@@ -4352,8 +4352,8 @@ function runQueuedJob() {
 				break;
 			}
 
-			sysCmd('chmod 0777 "' . RADIO_LOGOS_ROOT . escapeshellarg($name) . '"*');
-			sysCmd('chmod 0777 "' . RADIO_LOGOS_ROOT . 'thumbs/' . escapeshellarg($name) . '"*');
+			sysCmd('chmod 0777 ' . escapeshellarg(RADIO_LOGOS_ROOT . $name) . '*');
+			sysCmd('chmod 0777 ' . escapeshellarg(RADIO_LOGOS_ROOT . 'thumbs/' . $name) . '*');
 			break;
 
 		// Other jobs
