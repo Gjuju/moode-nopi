@@ -1426,7 +1426,7 @@ fi
 # stock Debian: on the Pi they are moOde builds, here a hold would only block
 # their security updates.
 log "Phase 1l: package holds (moode-apt-mark)"
-APTMARK_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/b522274b85f62bd7aa57f71fc6c0c11bf9f3b738/packages/moode-player"
+APTMARK_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/af0f54d801a3f96d23a353406639956e67094409/packages/moode-player"
 NOPI_STOCK_PKGS=(bluez-alsa-utils libasound2-plugin-bluez mediainfo minidlna
 	chromium chromium-common chromium-l10n chromium-sandbox rpi-chromium-mods)
 APTMARK_TMP="$(mktemp -d)"
@@ -1537,6 +1537,56 @@ for _sub in configs coeffs; do
 		printf '%s\n' "$_rel" >> "$CDSP_SHIPPED"
 	done
 done
+
+# CamillaDSP 5 rejects 4.x configs: several time fields now carry their unit
+# (upstream CHANGELOG_5.0_details.md, "Config changes"). Convert the ones on the
+# player. A config is replaced only if the result passes --check, and its
+# original is kept in CDSP_V4_DIR. The check runs next to the config, as coeffs
+# paths can be relative.
+CDSP_V4_DIR=/var/lib/moode-nopi/cdsp-v4-configs
+_cdsp_done=0; _cdsp_left=""
+for _cfg in /usr/share/camilladsp/configs/*.yml; do
+	[ -f "$_cfg" ] && [ -x /usr/local/bin/camilladsp ] || continue
+	/usr/local/bin/camilladsp --check "$_cfg" >/dev/null 2>&1 && continue
+	_tmp="${_cfg%/*}/.cdsp5-convert.tmp"
+	sed -E -e 's/^( +)adjust_period:/\1adjust_interval_s:/' \
+		-e 's/^( +)(rate_measure_interval|silence_timeout):/\1\2_s:/' \
+		-e 's/^( +)(volume_ramp_time|ramp_time):/\1\2_ms:/' \
+		-e 's/^( +)unit: *(null|~)? *$/\1delay_unit: ms/' \
+		-e 's/^( +)unit:/\1delay_unit:/' \
+		-e 's/^( +)(attack|release):.*$/&\n\1\2_unit: s/' \
+		-e 's/^( +)type: Limiter *$/\1type: Clipper/' "$_cfg" > "$_tmp"
+	if cmp -s "$_cfg" "$_tmp"; then
+		:	# nothing from 4.x in it: invalid for another reason, not ours to report
+	elif /usr/local/bin/camilladsp --check "$_tmp" >/dev/null 2>&1; then
+		mkdir -p "$CDSP_V4_DIR"
+		if cp -p "$_cfg" "$CDSP_V4_DIR/" && cat "$_tmp" > "$_cfg"; then
+			_cdsp_done=$((_cdsp_done + 1))
+		fi
+	else
+		_cdsp_left="$_cdsp_left '${_cfg##*/}'"
+	fi
+	rm -f "$_tmp"
+done
+[ $_cdsp_done -eq 0 ] || log "Converted $_cdsp_done CamillaDSP config(s) to 5.0 (originals in $CDSP_V4_DIR)"
+[ -z "$_cdsp_left" ] || warn "CamillaDSP 5 rejects these configs, edit them by hand:$_cdsp_left"
+
+# Headbox - control panel for CamillaDSP, on moOde's image. After the configs:
+# its postinst drops headbox.yml there. Pure Python, the .deb fits any arch.
+HEADBOX_VER="0.7.3-1moode1"
+if ! dpkg_ver_is headbox "$HEADBOX_VER"; then
+	HB_TMP="$(mktemp -d)"
+	chmod 755 "$HB_TMP"
+	apt-mark unhold headbox >/dev/null 2>&1 || true
+	if curl -fsSL -o "$HB_TMP/headbox.deb" "https://dl.cloudsmith.io/public/moodeaudio/m8y/deb/raspbian/pool/trixie/main/h/he/headbox_${HEADBOX_VER}/headbox_${HEADBOX_VER}_all.deb" \
+		&& $APT_INSTALL "$HB_TMP/headbox.deb" >/dev/null 2>&1; then
+		apt-mark hold headbox >/dev/null 2>&1 || true
+		log "Installed Headbox $HEADBOX_VER"
+	else
+		warn "Headbox install failed (its CamillaDSP panel will be unavailable)"
+	fi
+	rm -rf "$HB_TMP"
+fi
 
 #----------------------------------------------------------------------------#
 # Phase 3 - nginx + php configuration
