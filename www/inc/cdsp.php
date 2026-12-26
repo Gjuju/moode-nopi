@@ -60,7 +60,7 @@ class CamillaDsp {
 			} else if ($_SESSION['audioout'] == 'Bluetooth') {
 				$alsaDevice = 'btstream';
 			} else {
-				$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',0';
+				$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',' . nopiGetPcmNum($cardNum);
 			}
 
 			// Set playback and capture formats

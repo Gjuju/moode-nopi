@@ -1061,6 +1061,7 @@ INSERT INTO cfg_system (id, param, value) VALUES (182, 'peppy_text', '');
 -- nopi-only params live at 900+, clear of upstream's sequential ids, so a new
 -- upstream param never lands on the same line. Drop the row when it goes upstream.
 INSERT INTO cfg_system (id, param, value) VALUES (900, 'dac_prime', '0');
+INSERT INTO cfg_system (id, param, value) VALUES (901, 'alsa_pcm_nums', '');
 
 -- Table: cfg_theme
 CREATE TABLE cfg_theme (id INTEGER PRIMARY KEY, theme_name CHAR (32), tx_color CHAR (32), bg_color CHAR (32), mbg_color CHAR (32));

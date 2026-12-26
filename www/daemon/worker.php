@@ -2470,7 +2470,7 @@ function chkRbActive() {
 			&& $GLOBALS['qbzactive'] == '0' && $GLOBALS['solactive'] == '0' && $GLOBALS['slactive'] == '0' && $_SESSION['paactive']
 			&& $_SESSION['rxactive'] == '0' && $GLOBALS['inpactive'] == '0');
 		$mpdNotPlaying = empty(sysCmd('mpc status | grep playing')[0]) ? true : false;
-		$alsaOutputActive = sysCmd('cat /proc/asound/card' . $_SESSION['cardnum'] . '/pcm0p/sub0/hw_params')[0] == 'closed' ? false : true;
+		$alsaOutputActive = sysCmd('cat /proc/asound/card' . $_SESSION['cardnum'] . '/pcm' . nopiGetPcmNum($_SESSION['cardnum']) . 'p/sub0/hw_params')[0] == 'closed' ? false : true;
 		//workerLog('rnp:' . ($rendererNotActive ? 'T' : 'F') . '|' . 'mnp:' . ($mpdNotPlaying ? 'T' : 'F') . '|' . 'aoa:' . ($alsaOutputActive ? 'T' : 'F'));
 		if ($rendererNotActive && $mpdNotPlaying && $alsaOutputActive) {
 			// Do this section only once

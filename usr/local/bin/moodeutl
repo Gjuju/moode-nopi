@@ -18,6 +18,9 @@ require_once 'constants.php';
 // Daemon loop sleep intervals
 require_once 'sleep-interval.php';
 
+// ALSA playback device of the output card
+require_once 'nopi-common.php';
+
 $features = array(
 	FEAT_HTTPS => 'HTTPS mode',
 	FEAT_AIRPLAY =>	'AirPlay renderer',
@@ -393,12 +396,13 @@ function audioFormats($option) {
 	if (empty(trim(file_get_contents('/proc/asound/card' . $cardNum . '/id')))) {
 		echo 'No device found at MPD configured card ' . $cardNum . "\n";
 	} else {
-		$hwParams = trim(sysCmdStr('cat /proc/asound/card' . $cardNum . '/pcm0p/sub0/hw_params | grep closed'));
+		$pcmNum = nopiGetPcmNum($cardNum, sqlQuery("SELECT value FROM cfg_system WHERE param='alsa_pcm_nums'"));
+		$hwParams = trim(sysCmdStr('cat /proc/asound/card' . $cardNum . '/pcm' . $pcmNum . 'p/sub0/hw_params | grep closed'));
 
 		if ($hwParams == 'closed') {
 			// Just formats for the configured device
 			if ($option == '-f') {
-				$result = sysCmdStr('alsacap -C ' . $cardNum . ' -D 0 2>&1 | grep "Sample formats:"');
+				$result = sysCmdStr('alsacap -C ' . $cardNum . ' -D ' . $pcmNum . ' 2>&1 | grep "Sample formats:"');
 				if (!empty($result)) {
 					echo explode(': ', $result)[1];
 				} else {
@@ -975,7 +979,8 @@ function printHWParams($argv) {
 		}
 	}
 	echo 'card ' . $cardNum . ': ' . $adevName . "\n";
-	echo sysCmdStr('cat /proc/asound/card' . $cardNum . '/pcm0p/sub0/hw_params');
+	$pcmNum = nopiGetPcmNum($cardNum, sqlQuery("SELECT value FROM cfg_system WHERE param='alsa_pcm_nums'"));
+	echo sysCmdStr('cat /proc/asound/card' . $cardNum . '/pcm' . $pcmNum . 'p/sub0/hw_params');
 }
 
 function printMPDLog() {

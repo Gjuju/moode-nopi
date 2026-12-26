@@ -41,7 +41,7 @@ function startMultiroomReceiver() {
 
 	// TODO: Test using _audioout.conf instead of $_SESSION['cardnum'] . ',0
 	$outputDevice = $cfgMultiroom['rx_alsa_output_mode'] == 'iec958' ?
-		getAlsaIEC958Device() : $cfgMultiroom['rx_alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',0';
+		getAlsaIEC958Device() : $cfgMultiroom['rx_alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',' . nopiGetPcmNum($_SESSION['cardnum']);
 
 	// Sync volume
 	sysCmd('/var/www/util/vol.sh ' . $_SESSION['volknob']);
