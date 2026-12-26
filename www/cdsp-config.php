@@ -189,7 +189,7 @@ if ($_SESSION['cdsp_fix_playback'] == 'No') {
 } else if ($_SESSION['pi_modelnum'] >= 3 && isHDMIDevice($_SESSION['adevname'])) {
 	$_alsa_output_mode = $_SESSION['alsa_output_mode'];
 } else {
-	$_alsa_output_mode = $_SESSION['alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',0';
+	$_alsa_output_mode = $_SESSION['alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',' . nopiGetPcmNum($_SESSION['cardnum']);
 }
 // Log level
 $cdsp_log_level = $cdsp->getLogLevel();

@@ -223,7 +223,8 @@ while true; do
 			if  [[ $WEBUI_DISPLAY_HOST = "localhost" ]]; then
 				TYPE="local"
 				CARD_NUM=$(sqlite3 $SQLDB "SELECT value FROM cfg_mpd WHERE param='device'")
-				HW_PARAMS=$(cat /proc/asound/card$CARD_NUM/pcm0p/sub0/hw_params)
+				# Any playback device of the card, empty when all are closed
+				HW_PARAMS=$(grep -hvx closed /proc/asound/card$CARD_NUM/pcm*p/sub0/hw_params)
 			else
 				TYPE="remote"
 				TMP=$(curl -G -S -s --data-urlencode "cmd=get_output_format" http://$WEBUI_DISPLAY_HOST/command/ | grep "Not playing")

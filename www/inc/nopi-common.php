@@ -248,3 +248,56 @@ function isSystemDrive($device, $systemDrives) {
 
 	return false;
 }
+
+//----------------------------------------------------------------------------//
+// ALSA PLAYBACK DEVICE OF THE OUTPUT CARD (hw:card,device)
+//----------------------------------------------------------------------------//
+
+// moOde identifies an output by its card and always opens device 0. An HDA card
+// (x86) puts the analog jack and each HDMI port on the same card (devices 0, 3, 7...),
+// and a GPU card may have no device 0 at all. The chosen device is kept per ALSA card
+// id in cfg_system 'alsa_pcm_nums' ("PCH=3,D20=1"), apart from adevname and cardnum:
+// startup and the USB hotplug look a card up by those, and get its device back as is.
+
+// Playback devices of a card: device number => ALSA id ("SN6140 Analog", "HDMI 0")
+function nopiListPcms($cardNum) {
+	$pcms = array();
+	foreach (glob('/proc/asound/card' . $cardNum . '/pcm*p/info') as $file) {
+		$info = file_get_contents($file);
+		if (preg_match('/^device: (\d+)$/m', $info, $num) && preg_match('/^id: (.*)$/m', $info, $id)) {
+			$pcms[(int)$num[1]] = trim($id[1]);
+		}
+	}
+	ksort($pcms);
+	return $pcms;
+}
+
+function nopiParsePcmNums($pcmNums) {
+	preg_match_all('/(\w+)=(\d+)/', (string)$pcmNums, $m);
+	return array_combine($m[1], $m[2]);
+}
+
+// Device to open on a card: the saved one if the card still has it, else its first one
+function nopiGetPcmNum($cardNum, $pcmNums = null) {
+	if (isPi()) {
+		return 0;
+	}
+	$pcms = nopiListPcms($cardNum);
+	if (count($pcms) < 2) {
+		return (int)key($pcms);
+	}
+	$cardID = trim(file_get_contents('/proc/asound/card' . $cardNum . '/id'));
+	$saved = nopiParsePcmNums($pcmNums ?? $_SESSION['alsa_pcm_nums'] ?? '')[$cardID] ?? null;
+	return isset($saved) && isset($pcms[(int)$saved]) ? (int)$saved : key($pcms);
+}
+
+function nopiSetPcmNum($cardNum, $pcmNum) {
+	$saved = nopiParsePcmNums($_SESSION['alsa_pcm_nums'] ?? '');
+	$saved[trim(file_get_contents('/proc/asound/card' . $cardNum . '/id'))] = (int)$pcmNum;
+	phpSession('write', 'alsa_pcm_nums', urldecode(http_build_query($saved, '', ',')));
+}
+
+// An HDA HDMI device has no volume control: the card's mixer is the analog jack's
+function nopiIsHdaHdmi($cardNum) {
+	return !isPi() && str_starts_with(nopiListPcms($cardNum)[nopiGetPcmNum($cardNum)] ?? '', 'HDMI ');
+}

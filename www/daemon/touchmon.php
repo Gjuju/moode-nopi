@@ -130,7 +130,13 @@ function isMpdPlaying() {
 	return $mpdState == 'play' ? true : false;
 }
 function isAudioPlaying($dbh) {
-	$card = sqlQuery("SELECT value FROM cfg_system WHERE param='multiroom_tx'", $dbh)[0]['value'] == 'On' ? 'Loopback' :
-		'card' . sqlQuery("SELECT value FROM cfg_system WHERE param='cardnum'", $dbh)[0]['value'];
-	return trim((string)file_get_contents('/proc/asound/' . $card . '/pcm0p/sub0/hw_params')) != 'closed';
+	$pcmNum = 0;
+	if (sqlQuery("SELECT value FROM cfg_system WHERE param='multiroom_tx'", $dbh)[0]['value'] == 'On') {
+		$card = 'Loopback';
+	} else {
+		$cardNum = sqlQuery("SELECT value FROM cfg_system WHERE param='cardnum'", $dbh)[0]['value'];
+		$card = 'card' . $cardNum;
+		$pcmNum = nopiGetPcmNum($cardNum, sqlQuery("SELECT value FROM cfg_system WHERE param='alsa_pcm_nums'", $dbh)[0]['value'] ?? '');
+	}
+	return trim((string)file_get_contents('/proc/asound/' . $card . '/pcm' . $pcmNum . 'p/sub0/hw_params')) != 'closed';
 }

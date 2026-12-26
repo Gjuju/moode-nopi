@@ -32,6 +32,21 @@
 				</span>
 			</div>
 
+			<div class="$_output_pcm_hide">
+				<label class="control-label" for="output-pcm">Card output</label>
+				<div class="controls">
+					<select id="output-pcm" name="output_pcm_num" class="config-select-large" onchange="autoClick('#btn-set-output-pcm');" $_output_device_btn_disabled>
+						$_select[output_pcm]
+					</select>
+					<button id="btn-set-output-pcm" class="hide btn btn-primary btn-small config-btn-set btn-submit" type="submit" name="update_output_pcm" value="novalue" $_output_device_btn_disabled><i class="fa fa-solid fa-sharp fa-arrow-turn-down-left"></i></button>
+					<a aria-label="Help" class="config-info-toggle" data-cmd="info-output-pcm" href="#notarget"><i class="fa-regular fa-sharp fa-info-circle"></i></a>
+					<span id="info-output-pcm" class="config-help-info">
+						The output device has several outputs, for example a headphone jack and HDMI ports. The list shows the ALSA device number and name of each one.
+						The choice is remembered for each audio device. HDMI outputs have no Hardware volume.
+					</span>
+				</div>
+			</div>
+
 			<label class="control-label" for="mixer-type">Volume type</label>
 			<div class="controls">
 				<select id="mixer-type" name="mixer_type" class="config-select-large" onchange="autoClick('#btn-set-mixer-type');" $_volume_type_btn_disabled>
