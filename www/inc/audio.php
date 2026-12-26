@@ -225,7 +225,7 @@ function updAudioOutAndBtOutConfs($cardNum, $outputMode) {
 		} else if ($_SESSION['audioout'] == 'Bluetooth') {
 			$alsaDevice = 'btstream';
 		} else {
-			$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',0';
+			$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',' . nopiGetPcmNum($cardNum);
 		}
 	}
 
@@ -251,7 +251,7 @@ function updDspAndBtInConfs($cardNum, $outputMode) {
 	} else {
 		if ($_SESSION['audioout'] == 'Local') {
 			// Alsaequal, crossfeed and eqfa12p: plughw is required when not HDMI device
-			$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : 'plughw' . ':' . $cardNum . ',0';
+			$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : 'plughw' . ':' . $cardNum . ',' . nopiGetPcmNum($cardNum);
 		} else {
 			// Bluetooth speaker
 			$alsaDevice = 'btstream';
@@ -302,7 +302,7 @@ function updPeppyConfs($cardNum, $outputMode) {
 	if ($_SESSION['audioout'] == 'Bluetooth') {
 		$alsaDevice = 'btstream';
 	} else {
-		$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',0';
+		$alsaDevice = $outputMode == 'iec958' ? getAlsaIEC958Device() : $outputMode . ':' . $cardNum . ',' . nopiGetPcmNum($cardNum);
 	}
 	sysCmd("sed -i 's/^slave.pcm.*/slave.pcm \"" . $alsaDevice . "\"/' " . ALSA_PLUGIN_PATH . '/_peppyout.conf');
 	// ALSA mixer
@@ -405,6 +405,10 @@ function setOutputDevice($cardNum, $deviceName) {
 	phpSession('write', 'alsavolume', getAlsaVolume($_SESSION['amixname']));
 	phpSession('write', 'alsavolume_max', $devCache['alsa_max_volume']);
 	phpSession('write', 'alsa_output_mode', $devCache['alsa_output_mode']);
+	// The type is cached per card, but its HDMI devices have no hardware volume
+	if ($devCache['mpd_volume_type'] == 'hardware' && nopiIsHdaHdmi($cardNum)) {
+		$devCache['mpd_volume_type'] = 'software';
+	}
 	sqlUpdate('cfg_mpd', $dbh, 'device', $cardNum);
 	sqlUpdate('cfg_mpd', $dbh, 'mixer_type', $devCache['mpd_volume_type']);
 	if ($_SESSION['camilladsp'] != 'off') {

@@ -56,6 +56,15 @@ if (isset($_POST['update_output_device']) && $_POST['output_device_cardnum'] != 
 	}
 }
 
+// Card output (nopi: playback device of a card that has several)
+if (isset($_POST['update_output_pcm']) && !isPi() && $_POST['output_pcm_num'] != nopiGetPcmNum($_SESSION['cardnum'])) {
+	if (array_key_exists($_POST['output_pcm_num'], nopiListPcms($_SESSION['cardnum']))) {
+		nopiSetPcmNum($_SESSION['cardnum'], $_POST['output_pcm_num']);
+		setOutputDevice($_SESSION['cardnum'], $_SESSION['adevname']);
+		submitJob('mpdcfg', '1,0'); // $deviceChange,$mixerChange
+	}
+}
+
 // Volume type
 if (isset($_POST['update_volume_type']) && $_POST['mixer_type'] != $_SESSION['mpdmixer']) {
 	$mixerTypeSelected = $_POST['mixer_type'];
@@ -422,6 +431,13 @@ if ($i2sReboot === true) {
 		$_select['device'] .= "<option value=\"" . $i . "\" " . (($cfgMPD['device'] == $i) ? "selected" : "") . ">$deviceName</option>\n";
 	}
 }
+// Card output (nopi: playback device of a card that has several)
+$pcms = isPi() || $i2sReboot === true ? array() : nopiListPcms($_SESSION['cardnum']);
+$_output_pcm_hide = count($pcms) > 1 ? '' : 'hide';
+foreach ($pcms as $pcmNum => $pcmName) {
+	$selected = $pcmNum == nopiGetPcmNum($_SESSION['cardnum']) ? 'selected' : '';
+	$_select['output_pcm'] .= "<option value=\"" . $pcmNum . "\" " . $selected . ">" . $pcmNum . ': ' . htmlEsc($pcmName) . "</option>\n";
+}
 // Volume type
 // Hardware, Software, Fixed (none), CamillaDSP (null)
 $_software_and_dsd_warning = $cfgMPD['mixer_type'] == 'software' ?
@@ -520,7 +536,7 @@ if ($_SESSION['pi_modelnum'] >= 3 && isHDMIDevice($_SESSION['adevname'])) {
 } else {
 	$_select['alsa_output_mode'] .= "<option value=\"plughw\" " . (($_SESSION['alsa_output_mode'] == 'plughw') ? "selected" : "") . ">" . ALSA_OUTPUT_MODE_NAME['plughw'] . "</option>\n";
 	$_select['alsa_output_mode'] .= "<option value=\"hw\" " . (($_SESSION['alsa_output_mode'] == 'hw') ? "selected" : "") . ">" . ALSA_OUTPUT_MODE_NAME['hw'] . "</option>\n";
-	$_alsa_output_mode = $_SESSION['alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',0';
+	$_alsa_output_mode = $_SESSION['alsa_output_mode'] . ':' . $_SESSION['cardnum'] . ',' . nopiGetPcmNum($_SESSION['cardnum']);
 }
 // Loopback
 $_alsa_loopback_disable = $_SESSION['camilladsp'] != 'off' ? 'disabled' : '';

@@ -51,6 +51,8 @@ function getAlsaMixerName($deviceName) {
 		} else if ($deviceName == TRX_SENDER_NAME) {
 			// The mixer name for the Dummy PCM device
 			$mixerName = 'Master';
+		} else if (nopiIsHdaHdmi($_SESSION['cardnum'])) {
+			$mixerName = 'none';
 		} else {
 			// Parse mixer name from amixer output
 			$result = sysCmd('/var/www/util/sysutil.sh get-mixername');
@@ -293,7 +295,7 @@ function getChannelCount($channelStr) {
 }
 
 function getAlsaHwParams($cardNum) {
-	$result = file_get_contents('/proc/asound/card' . $cardNum . '/pcm0p/sub0/hw_params') ?: null;
+	$result = file_get_contents('/proc/asound/card' . $cardNum . '/pcm' . nopiGetPcmNum($cardNum) . 'p/sub0/hw_params') ?: null;
 
 	if (is_null($result)) {
 		return null;

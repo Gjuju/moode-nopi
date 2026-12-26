@@ -12,6 +12,7 @@
 # The database is opened read-only. Writing cfg_system behind moOde's back
 # desyncs its PHP session cache and the WebUI then looks stuck.
 
+import glob
 import json
 import os
 import sqlite3
@@ -155,14 +156,17 @@ def output_is_open(cfg_rows):
 	else:
 		card = cfg_rows.get('cardnum', '0')
 
-	try:
-		with open('/proc/asound/card%s/pcm0p/sub0/hw_params' % card) as fh:
-			text = fh.read().strip()
-	except OSError:
-		return False
 	# moOde's own parser treats both of these as "nothing playing" (inc/alsa.php,
 	# getAlsaHwParams).
-	return bool(text) and text not in ('closed', 'no setup')
+	for path in glob.glob('/proc/asound/card%s/pcm*p/sub0/hw_params' % card):
+		try:
+			with open(path) as fh:
+				text = fh.read().strip()
+		except OSError:
+			continue
+		if text and text not in ('closed', 'no setup'):
+			return True
+	return False
 
 
 # Reading the screen state costs a fork, which makes it by far the most
