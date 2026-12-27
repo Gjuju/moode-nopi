@@ -37,7 +37,7 @@ Most screens are the defaults; the ones that matter for moode-nopi are below.
 | **Full name / username**         | anything (e.g. `moode`) | The installer derives the player user from **UID 1000** = the first user you create, whatever its name. |
 | **User password**                | your choice | Pick a strong one — the box gets `sudo` and SSH. Avoid the Pi image default (`moodeaudio`), it is public knowledge. |
 | Time zone / locale / keyboard    | your choice | — |
-| **Partitioning**                 | *Guided – use entire disk* → **All files in one partition** | moOde expects a single root partition (no separate `/home`). With 4 GB of RAM or more, you do not need a swap partition, but *Guided* creates one: delete it on the summary screen before writing the changes, and answer **No** when the installer offers to go back because there is no swap. |
+| **Partitioning**                 | *Guided – use entire disk* → **All files in one partition** | moOde expects a single root partition (no separate `/home`). Keep the swap partition that *Guided* creates: moOde almost never uses it, but it is a safety net when a large program is built, such as Qobuz Connect. |
 | Write changes to disk            | Yes | — |
 | Package manager / mirror         | pick a nearby mirror; **no** to popularity contest | — |
 | **Software selection (tasksel)** | **UNCHECK everything except**: ☑ **SSH server** and ☑ **standard system utilities**. **No desktop environment.** | moOde runs headless; its own kiosk display (X11 + Chromium) is installed by `install.sh`, not a Debian desktop. |

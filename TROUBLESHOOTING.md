@@ -223,8 +223,7 @@ sudo update-initramfs -u
 sudo reboot
 ```
 
-To avoid this on a new installation, do not create a swap partition: see
-[INSTALL.md](./INSTALL.md#2-install-debian-13-the-important-choices).
+If you still have your swap partition, there is no need to remove it.
 
 ---
 
