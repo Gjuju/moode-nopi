@@ -216,6 +216,7 @@
 				<i class="fa-solid fa-sharp fa-sliders-up"></i>
 			</a>
 			<ul id="dropdown-eq-menu" class="dropdown-menu" role="menu" aria-labelledby="menu-eq">
+				<li class="dropdown-eq-line menu-separator"><a href="eq-config.php"><i class="fa-solid fa-sharp fa-pen sx"></i>Edit</a></li>
 			<?php
 				foreach (array(0 => 'Off') + $eq->getCurves() as $curveId => $curveName) {
 					$menuSeparator = $curveId == 0 ? ' menu-separator' : '';
