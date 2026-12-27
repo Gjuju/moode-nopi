@@ -633,14 +633,11 @@ $_cdsp_armv7_note_show = (!isPi() && !is64BitCapable() && hasNeon()) ? '' : 'hid
 
 // CamillaDSP
 $configs = $cdsp->getAvailableConfigs();
+// With the Equalizer on, the config it runs on top of
+$cdspSelected = Eq::isActive() ? Eq::getBase() : $_SESSION['camilladsp'];
 foreach ($configs as $config_file=>$config_name) {
-	$selected = ($_SESSION['camilladsp'] == $config_file) ? 'selected' : '';
+	$selected = ($cdspSelected == $config_file) ? 'selected' : '';
 	$_select['cdsp_mode'] .= sprintf("<option value='%s' %s>%s</option>\n", $config_file, $selected, ucfirst($config_name));
-}
-if (Eq::isActive()) {
-	$eqBase = Eq::getBase();
-	$eqLabel = $eqBase == 'off' ? 'Equalizer' : 'Equalizer + ' . ucfirst(pathinfo($eqBase, PATHINFO_FILENAME));
-	$_select['cdsp_mode'] .= "<option value='" . Eq::CONFIG_FILE . "' selected>" . htmlspecialchars($eqLabel, ENT_QUOTES) . "</option>\n";
 }
 // Config description
 $_config_description = $cdsp->getConfigDescription($_SESSION['camilladsp']);
