@@ -81,9 +81,13 @@ class Eq {
 	}
 
 	// Turn the Equalizer on with a curve, on top of the active CamillaDSP config, or off with 0 (session open)
+	// Returns false when refused
 	function selectCurve($newCurve, $cdsp) {
 		if ($newCurve == (self::isActive() ? $this->getActiveId() : 0)) {
-			return;
+			return true;
+		}
+		if ($newCurve != 0 && !isset($this->getCurves()[$newCurve])) {
+			return false;
 		}
 		$currentMode = $_SESSION['camilladsp'];
 		if ($newCurve == 0) {
@@ -96,7 +100,7 @@ class Eq {
 				if ($error != '') {
 					$_SESSION['notify']['title'] = NOTIFY_TITLE_ALERT;
 					$_SESSION['notify']['msg'] = 'The Equalizer cannot run on top of this CamillaDSP config: ' . $error;
-					return;
+					return false;
 				}
 				phpSession('write', self::BASE_PARAM, $currentMode);
 			}
@@ -106,6 +110,7 @@ class Eq {
 		}
 		phpSession('write', 'camilladsp', $newMode);
 		$cdsp->activateConfig($newMode, $currentMode);
+		return true;
 	}
 
 	// A CamillaDSP config chosen in Audio Config, the header menu or the REST API (session open): it

@@ -176,6 +176,8 @@ body {
 	#icon-headbox-open {right:11.75rem !important;top:calc(env(safe-area-inset-top) + .7rem) !important;}
 	#icon-headbox-open i {font-size:1.5rem;}
 	#menu-cdsp {font-size:1.5rem;}
+	#dropdown-eq-btn {right:11.75rem !important;top:calc(env(safe-area-inset-top) + .7rem) !important;}
+	#menu-eq {font-size:1.5rem;}
 	.busy-spinner {right:5.5rem;top:calc(env(safe-area-inset-top) + .25rem);}
 	#menu-settings {right:1.75rem;top:calc(env(safe-area-inset-top) + .7rem);font-size:2.15rem;}
 	/* Library button and header text */
@@ -417,6 +419,8 @@ body {
 	#dropdown-cdsp-btn {right:calc(5.8rem + .5em)!important;}
 	#icon-headbox-open {right:calc(9rem + .5em)!important;}
 	#icon-headbox-open i {font-size:1.5rem;}
+	#menu-eq {font-size:1.5rem;}
+	#dropdown-eq-btn {right:calc(8.5rem + 1em)!important;}
 	.busy-spinner {
 		right:calc(3.25rem + .85em)
 	}

@@ -32,6 +32,22 @@ switch ($_GET['cmd']) {
 			workerLog('camilla.php: Error: $_POST[cdspconfig] missing or empty');
 		}
 		break;
+	case 'eq_set_curve':
+		// Equalizer menu of the header: Off (0) or a curve
+		if (isset($_POST['curve_id'])) {
+			phpSession('open');
+			$ok = false;
+			if (!Eq::ctlDisabled()) {
+				$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
+				$ok = (new Eq(sqlConnect()))->selectCurve(intval($_POST['curve_id']), $cdsp);
+				unset($cdsp);
+			}
+			phpSession('close');
+			if (!$ok) {
+				http_response_code(400);
+			}
+		}
+		break;
 	case 'eq_preview':
 		// Hear the curve being edited without saving it
 		if (isset($_POST['curve_id']) && isset($_POST['settings'])) {

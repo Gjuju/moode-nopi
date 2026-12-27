@@ -204,6 +204,31 @@
 		</div>
 		<?php } ?>
 
+		<?php
+			if ($section == 'index' && $_SESSION['camilladsp'] != "off") {
+				require_once __DIR__ . '/inc/eq.php';
+				if (!Eq::ctlDisabled()) {
+					$eq = new Eq(sqlConnect());
+					$eqCurveId = Eq::isActive() ? $eq->getActiveId() : 0;
+		?>
+		<div class="dropdown" id="dropdown-eq-btn">
+			<a aria-label="Equalizer" class="dropdown-toggle btn" id="menu-eq" role="button" data-toggle="dropdown" data-target="#" href="#notarget">
+				<i class="fa-solid fa-sharp fa-sliders-up"></i>
+			</a>
+			<ul id="dropdown-eq-menu" class="dropdown-menu" role="menu" aria-labelledby="menu-eq">
+			<?php
+				foreach (array(0 => 'Off') + $eq->getCurves() as $curveId => $curveName) {
+					$menuSeparator = $curveId == 0 ? ' menu-separator' : '';
+					$checkMark = $curveId == $eqCurveId ? '<span class="menu-check-eq"><i class="fa-solid fa-sharp fa-check"></i></span>' : '';
+					echo '<li class="context-menu dropdown-eq-line' . $menuSeparator .
+						'"><a href="#notarget" data-cmd="eq_curve" data-eqcurve="' . intval($curveId) . '">' .
+						htmlspecialchars($curveName, ENT_QUOTES) . $checkMark . '</a></li>';
+				}
+			?>
+			</ul>
+		</div>
+		<?php } } ?>
+
 		<div aria-label="Open headbox" id="icon-headbox-open"><a class="btn" href="#notarget"><i class="fa-solid fa-sharp fa-headphones"></i></a></div>
 
 		<div aria-label="Update notification" id="updater-notification"><a class="btn" href="#notarget"><i class="fa-solid fa-sharp fa-info-circle"></i></a></div>

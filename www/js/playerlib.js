@@ -3567,6 +3567,8 @@ $(document).on('click', '.context-menu a', function(e) {
 			var selectedConfig = $(this).data('cdspconfig');
 
 			updHeadboxIcon(selectedConfig);
+			// No Equalizer with Headbox or Custom
+			$('#dropdown-eq-btn').toggle(selectedConfig != 'headbox.yml' && selectedConfig != 'custom');
 
 			if (!$(this).html().includes('fa-check')) {
 				// DEBUG:
@@ -3585,6 +3587,26 @@ $(document).on('click', '.context-menu a', function(e) {
 					},
 					error: function() {
 						notify(NOTIFY_TITLE_ALERT, 'cdsp_config_update_failed', selectedConfig, NOTIFY_DURATION_MEDIUM);
+					}
+				});
+			}
+			break;
+		case 'eq_curve':
+			var selectedCurve = $(this).data('eqcurve');
+			var selectedLink = $(this);
+			if (!selectedLink.find('.menu-check-eq').length) {
+				$.ajax({
+					type: 'POST',
+					url: 'command/camilla.php?cmd=eq_set_curve',
+					async: true,
+					cache: false,
+					data: {'curve_id': selectedCurve},
+					success: function(data) {
+						$('#dropdown-eq-menu .menu-check-eq').remove();
+						selectedLink.append('<span class="menu-check-eq"><i class="fa-solid fa-sharp fa-check"></i></span>');
+					},
+					error: function() {
+						notify(NOTIFY_TITLE_ALERT, 'cdsp_config_update_failed', selectedLink.text(), NOTIFY_DURATION_MEDIUM);
 					}
 				});
 			}

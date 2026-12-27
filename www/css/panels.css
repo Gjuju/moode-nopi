@@ -337,6 +337,10 @@ body.rmwide #renderer-oformat.ss-npicon:before {
 #dropdown-cdsp-btn {right:5.8rem!important;top:env(safe-area-inset-top)!important;}
 #dropdown-cdsp-menu {max-height:calc(100vh - 12rem);overflow-x:hidden;overflow-y:auto;min-width:20rem!important;padding-top:.5em;}
 .cdsp-menu-background {background-image:url(../images/camilladsp.svg);background-repeat:no-repeat;background-position-y:top;background-position-x:50%;background-blend-mode:difference;background-size:5em;background-origin:content-box;}
+#menu-eq {font-size:1.25rem;color:var(--adapttext);}
+#dropdown-eq-btn {right:8.5rem!important;top:env(safe-area-inset-top)!important;}
+#dropdown-eq-menu {max-height:calc(100vh - 12rem);overflow:scroll;min-width:14rem!important;padding-top:.5em;}
+.dropdown-eq-line {padding-left:1em;}
 #icon-headbox-open {
 	position:absolute;
 	top:env(safe-area-inset-top)!important;
