@@ -6,6 +6,7 @@
 */
 
 require_once __DIR__ . '/../inc/cdsp.php';
+require_once __DIR__ . '/../inc/eq.php';
 require_once __DIR__ . '/../inc/common.php';
 require_once __DIR__ . '/../inc/mpd.php';
 require_once __DIR__ . '/../inc/multiroom.php';
@@ -201,7 +202,6 @@ switch ($cmd[0]) {
 		$newConfig = trim(getArgs($cmd, false));
 		if (!empty($newConfig)) {
 			_openSession($dbh);
-			$currentConfig = $_SESSION['camilladsp'];
 			$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
 			// Validate arg
 			$validConfigName = false;
@@ -214,10 +214,12 @@ switch ($cmd[0]) {
 			}
 			if ($validConfigName) {
 				$newConfig = strtolower($newConfig) == 'off' ? 'off' : $newConfig . '.yml';
-				phpSession('write', 'camilladsp', $newConfig);
-				$cdsp->activateConfig($newConfig, $currentConfig);
+				$modes = (new Eq($dbh))->selectCdspConfig($newConfig, $cdsp);
+				if ($modes) {
+					$cdsp->activateConfig($modes[0], $modes[1]);
+				}
 				phpSession('close');
-				echo json_encode(array('config' => $_SESSION['camilladsp']));
+				echo json_encode($modes ? array('config' => $_SESSION['camilladsp']) : array('alert' => $_SESSION['notify']['msg']));
 			} else {
 				echo json_encode(array('alert' => 'Invalid Configuration name'));
 			}

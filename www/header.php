@@ -178,10 +178,12 @@
 		<div id="multiroom-sender" class="context-menu"><a class="btn" href="#notarget" data-cmd="multiroom_rx_modal"><i class="fa-solid fa-sharp fa-speakers"></i></a></div>
 
 		<?php
-			if ($section == 'index' && $_SESSION['camilladsp'] != "off" && $_SESSION['camilladsp'] != '__equalizer__.yml') {
+			if ($section == 'index' && $_SESSION['camilladsp'] != "off") {
 				require_once __DIR__ . '/inc/cdsp.php';
 				$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
 				$cdspConfigs = $cdsp->getAvailableConfigs();
+				// With the Equalizer on, the config it runs on top of
+				$cdspChecked = $_SESSION['camilladsp'] == '__equalizer__.yml' ? ($_SESSION['camilladsp_eq_base'] ?? 'off') : $_SESSION['camilladsp'];
 		?>
 		<div class="dropdown" id="dropdown-cdsp-btn">
 			<a aria-label="Menu" class="dropdown-toggle btn" id="menu-cdsp" role="button" data-toggle="dropdown" data-target="#" href="#notarget">
@@ -191,7 +193,7 @@
 			<?php
 				foreach ($cdspConfigs as $configFile=>$configName) {
 					$menuSeparator = $configName == 'Quick convolution filter' ? ' menu-separator' : '';
-					$checkMark = $_SESSION['camilladsp'] == $configFile ? '<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>' : '';
+					$checkMark = $cdspChecked == $configFile ? '<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>' : '';
 					echo '<li class="context-menu dropdown-cdsp-line' . $menuSeparator .
 						'"><a href="#notarget" data-cmd="camilladsp_config" data-cdspconfig="' .
 						$configFile . '" data-cdsplabel="' . $configName . '">' . ucfirst($configName) .
@@ -217,7 +219,7 @@
 					<li class="context-menu menu-separator"><a href="#notarget" data-cmd="preferences"><i class="fa-solid fa-sharp fa-pen sx"></i>Preferences</a></li>
 					<li class="context-menu"><a href="#notarget" data-cmd="update_library"><i class="fa-solid fa-sharp fa-sync sx"></i>Update library</a></li>
 					<li id="dashboard-menu-item"><a href="javascript:$('#dashboard-modal .modal-body').load('dashboard.php',function(e){$('#dashboard-modal').modal('show');}); void 0"><i class="fa-solid fa-sharp fa-grid sx"></i>Dashboard</a></li>
-					<?php if ($_SESSION['camilladsp'] != "off" && $_SESSION['camilladsp'] != '__equalizer__.yml') {?>
+					<?php if ($_SESSION['camilladsp'] != "off") {?>
 						<li><a href="cdsp-config.php"><i class="fa-solid fa-sharp fa-square-sliders-vertical sx"></i>CamillaDSP</a></li>
 					<?php } ?>
 					<li id="bluetooth-hide"><a href="blu-config.php"><i class="fa-light fa-brands fa-bluetooth sx"></i>Bluetooth</a></li>

@@ -18,12 +18,14 @@ switch ($_GET['cmd']) {
 		if (isset($_POST['cdspconfig']) && !empty($_POST['cdspconfig'])) {
 			phpSession('open');
 			$cdsp = new CamillaDsp($_SESSION['camilladsp'], $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
-			$currentMode = $_SESSION['camilladsp'];
-			$newMode = $_POST['cdspconfig'];
-			phpSession('write', 'camilladsp', $newMode);
+			$modes = (new Eq(sqlConnect()))->selectCdspConfig($_POST['cdspconfig'], $cdsp);
 			phpSession('close');
 
-			$cdsp->activateConfig($newMode, $currentMode);
+			if ($modes) {
+				$cdsp->activateConfig($modes[0], $modes[1]);
+			} else {
+				http_response_code(400);
+			}
 			unset($cdsp);
 		} else {
 			sendFECmd('cdsp_config_update_failed');

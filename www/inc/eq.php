@@ -108,6 +108,31 @@ class Eq {
 		$cdsp->activateConfig($newMode, $currentMode);
 	}
 
+	// A CamillaDSP config chosen in Audio Config, the header menu or the REST API (session open): it
+	// becomes the base when the Equalizer runs, Custom and Headbox turn the Equalizer off
+	// Returns the new and current modes for CamillaDsp::activateConfig(), null when refused
+	function selectCdspConfig($newMode, $cdsp) {
+		$currentMode = $_SESSION['camilladsp'];
+		if (!self::isActive()) {
+			phpSession('write', 'camilladsp', $newMode);
+			return array($newMode, $currentMode);
+		}
+		if (!self::wrappable($newMode)) {
+			phpSession('write', self::BASE_PARAM, 'off');
+			phpSession('write', 'camilladsp', $newMode);
+			return array($newMode, $currentMode);
+		}
+		$error = $this->baseError($cdsp, $newMode);
+		if ($error != '') {
+			$_SESSION['notify']['title'] = NOTIFY_TITLE_ALERT;
+			$_SESSION['notify']['msg'] = 'The Equalizer cannot run on top of this CamillaDSP config: ' . $error;
+			return null;
+		}
+		phpSession('write', self::BASE_PARAM, $newMode);
+		$this->writeConfig();
+		return array(self::CONFIG_FILE, self::CONFIG_FILE);
+	}
+
 	// Generate the CamillaDSP config of a curve (the active one by default): the base config, or
 	// the template with the moOde devices, with the Equalizer at the start of its pipeline
 	function writeConfig($curve = null) {

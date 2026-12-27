@@ -336,10 +336,10 @@ if (isset($_POST['update_mpd_httpd_local_audio']) && $_POST['mpd_httpd_local_aud
 
 // CamillaDSP
 if (isset($_POST['update_cdsp_mode']) && $_POST['cdsp_mode'] != $_SESSION['camilladsp']) {
-	$currentMode = $_SESSION['camilladsp'];
-	$newMode = $_POST['cdsp_mode'];
-	phpSession('write', 'camilladsp', $newMode);
-	$cdsp->activateConfig($newMode, $currentMode);
+	$modes = (new Eq($dbh))->selectCdspConfig($_POST['cdsp_mode'], $cdsp);
+	if ($modes) {
+		$cdsp->activateConfig($modes[0], $modes[1]);
+	}
 }
 // Graphic eq
 // NOTE: Requires ALSA hw mode if Peppy is on
@@ -621,9 +621,6 @@ if ($_SESSION['multiroom_tx'] == 'Off' &&
 		$_cdsp_mode_ctl_disabled = 'disabled';
 	}
 	$_eq_ctl_disabled = Eq::ctlDisabled() ? 'disabled' : '';
-	if (Eq::isActive()) {
-		$_cdsp_mode_ctl_disabled = 'disabled';
-	}
 } else {
 	// Don't allow any DSP to be set
 	$_crossfeed_ctl_disabled = 'disabled';
