@@ -293,6 +293,22 @@ log "Player user (UID 1000): $PLAYER_USER"
 
 [ -f "$SQLDB_SCHEMA" ] || die "Missing DB schema: $SQLDB_SCHEMA"
 
+# Notices (update-notice.txt) of the releases after the installed one. A run
+# started from the WebUI also shows them on its Status page.
+NOPI_REL_FROM="$(grep -oE '^[0-9.]+-nopi\.[0-9]+' /var/local/www/nopi_version 2>/dev/null || true)"
+if [ "$UPDATE" = 1 ] && [ -n "$NOPI_REL_FROM" ] && [ -f "$REPO_DIR/update-notice.txt" ]; then
+	while IFS= read -r _line; do
+		[[ $_line =~ ^([0-9.]+-nopi\.[0-9]+):\ (.+)$ ]] || continue
+		_tag="${BASH_REMATCH[1]}"; _text="${BASH_REMATCH[2]}"
+		[ "$_tag" != "$NOPI_REL_FROM" ] || continue
+		[ "$(printf '%s\n' "$_tag" "$NOPI_REL_FROM" | sort -V | tail -1)" = "$_tag" ] || continue
+		log "$_text"
+		if systemctl is-active --quiet moode-nopi-update; then
+			echo "$(date +'%Y%m%d %H%M%S') updater: $_text" >> /var/log/moode_update.log
+		fi
+	done < "$REPO_DIR/update-notice.txt"
+fi
+
 #----------------------------------------------------------------------------#
 # Phase 0b - Build the web app (gulp) if needed
 #----------------------------------------------------------------------------#
