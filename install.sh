@@ -38,7 +38,7 @@ export LC_ALL=C.UTF-8 LANG=C.UTF-8
 # isAirPlayInstalled() requires a moode-tagged version (`dpkg-query | grep
 # moode`), so a distro build is invisible to the UI yet owns the conf and unit.
 INSTALL_BLUETOOTH=1      # bluez, bluez-alsa for BT audio
-INSTALL_UPNP=1           # upmpdcli (UPnP/OpenHome) - via upstream apt repo
+INSTALL_UPNP=1           # upmpdcli (UPnP/OpenHome) - built from source (Phase 1k3)
 INSTALL_DLNA=1           # minidlna (serve local library)
 INSTALL_SQUEEZELITE=1    # squeezelite (LMS player)
 INSTALL_LOCALDISPLAY=1   # moOde WebUI/Peppy local display (X + chromium kiosk on HDMI)
@@ -213,7 +213,7 @@ kernel_tree_gone && die "Kernel $(uname -r) is running but /lib/modules only has
 
 # Debian 13 "Trixie" family ONLY (Debian, Armbian, Raspberry Pi OS). Other bases
 # break pinned source builds on their newer toolchains (CMake 4 vs ashuffle's
-# yaml-cpp, gcc-15) and 404 on the upmpdcli/moodeaudio repos, which publish
+# yaml-cpp, gcc-15) and 404 on the moodeaudio repo, which publishes
 # Debian suites only. Warn loudly but continue, so experimenting stays possible.
 OS_ID="$( [ -r /etc/os-release ] && ( . /etc/os-release 2>/dev/null; echo "$ID" ) )"
 OS_CODENAME="$( [ -r /etc/os-release ] && ( . /etc/os-release 2>/dev/null; echo "$VERSION_CODENAME" ) )"
@@ -366,7 +366,7 @@ CORE_PKGS=(
 	avahi-daemon
 	python3 python3-pip
 	udisks2
-	rsync curl wget
+	rsync curl wget ca-certificates gnupg
 	triggerhappy
 	# Remote NAS music sources (lib-config -> nasSourceMount): CIFS/SMB and NFS
 	# client mounts, SMB protocol-version probing (nmap) and share browsing.
@@ -441,7 +441,6 @@ OPT_PKGS=()
 # bt-pairing-agent.py imports both; the Pi image lists only python3-dbus because
 # RaspiOS already carries the GObject bindings, a minimal Debian does not.
 [ "$INSTALL_BLUETOOTH"   = 1 ] && OPT_PKGS+=(bluez bluez-alsa-utils bluez-tools expect python3-dbus python3-gi)
-[ "$INSTALL_UPNP"        = 1 ] && OPT_PKGS+=(upmpdcli upmpdcli-tidal upmpdcli-qobuz)
 [ "$INSTALL_DLNA"        = 1 ] && OPT_PKGS+=(minidlna)
 [ "$INSTALL_SQUEEZELITE" = 1 ] && OPT_PKGS+=(squeezelite)
 # log2ram spares a flash rootfs (SD/eMMC) from /var/log wear; pointless on
@@ -470,77 +469,6 @@ fi
 # shipped by Debian packages such as bluez-alsa-utils -> dpkg would otherwise
 # stop at an interactive conffile prompt and fail under -y).
 APT_INSTALL="apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-
-# The repo block below needs curl + gnupg, but runs BEFORE the CORE_PKGS install
-# and a minimal Debian ships neither: without this the key dearmor fails and UPnP
-# is silently skipped.
-if ! command -v curl >/dev/null 2>&1 || ! command -v gpg >/dev/null 2>&1; then
-	apt-get update
-	apt-get install -y ca-certificates curl gnupg
-fi
-
-# upmpdcli and its libupnpp/libnpupnp deps are not in Debian; add the upstream
-# lesbonscomptes repo, suite = the running codename. Skipped entirely once
-# upmpdcli is installed (the .sources persists), so --update wastes no network.
-if [ "$INSTALL_UPNP" = 1 ] && ! dpkg-query -W -f='${Status}' upmpdcli 2>/dev/null | grep -q ' installed'; then
-	SUITE="$(. /etc/os-release 2>/dev/null; echo "${VERSION_CODENAME:-trixie}")"
-	if curl -fsSL https://www.lesbonscomptes.com/pages/lesbonscomptes.gpg \
-		| gpg --batch --yes --dearmor -o /usr/share/keyrings/lesbonscomptes.gpg 2>/dev/null
-	then
-		# The DOCUMENTED way (lesbonscomptes/pages/signatures.html): their ready-made
-		# deb822 .sources + a NORMAL `apt-get update`. Do NOT go back to a
-		# hand-crafted .sources + isolated `apt-get update -o Dir::Etc::sourceparts=-`:
-		# that left `apt-cache policy` blind to the candidate on every box (UPnP
-		# skipped) even though the index downloaded fine.
-		rm -f /etc/apt/sources.list.d/upmpdcli.list   # drop any stale .list from old runs
-		# lesbonscomptes ships the .sources as upmpdcli-<suite> (debian pool: amd64/i386)
-		# and upmpdcli-r<suite> (raspbian pool: arm64/armhf). Pick by arch.
-		case "$(dpkg --print-architecture)" in
-			arm64|armhf) _rpfx=r; UPNP_POOL=raspbian ;;
-			*)           _rpfx=;  UPNP_POOL=debian ;;
-		esac
-		if ! curl -fsSL "https://www.lesbonscomptes.com/upmpdcli/pages/upmpdcli-${_rpfx}${SUITE}.sources" \
-				-o /etc/apt/sources.list.d/upmpdcli.sources 2>/dev/null; then
-			# Fallback: generate the same content (http, like the official file) if the
-			# ready-made .sources isn't reachable for this suite.
-			printf 'Types: deb\nURIs: http://www.lesbonscomptes.com/upmpdcli/downloads/%s/\nSuites: %s\nComponents: main\nSigned-By: /usr/share/keyrings/lesbonscomptes.gpg\n' \
-				"$UPNP_POOL" "$SUITE" > /etc/apt/sources.list.d/upmpdcli.sources
-		fi
-		log "Added upmpdcli apt repo ($UPNP_POOL/$SUITE)"
-		# NORMAL full update (NOT isolated). `|| true` so a transient blip on any repo
-		# doesn't abort under set -e; Acquire::Retries re-tries failed index downloads.
-		apt-get update -o Acquire::Retries=3 || true
-		# Queue only the upmpdcli* packages with an installable candidate for this
-		# arch, so the later bulk `apt install` never aborts under set -e.
-		#
-		# MUST NOT pipe `apt-cache policy | grep -q`: grep exits on its first match,
-		# apt-cache gets SIGPIPE and exits 141, and pipefail makes the whole pipeline
-		# 141 -> the `if` is false EVEN THOUGH grep matched. That, not the repo/key/
-		# locale, was the real cause of "upmpdcli has no candidate" on all 3 arches.
-		# Capture to a var and match with a pipe-free bash regex instead.
-		_has_cand() { local _p; _p="$(apt-cache policy "$1" 2>/dev/null || true)"; [[ "$_p" =~ Candidate:\ [0-9] ]]; }
-		_keep=(); for p in "${OPT_PKGS[@]}"; do case "$p" in upmpdcli|upmpdcli-tidal|upmpdcli-qobuz) ;; *) _keep+=("$p");; esac; done; OPT_PKGS=("${_keep[@]}")
-		if _has_cand upmpdcli; then
-			_upnp=()
-			for p in upmpdcli upmpdcli-tidal upmpdcli-qobuz; do
-				if _has_cand "$p"; then
-					_upnp+=("$p")
-				else
-					warn "UPnP: '$p' not offered by the upmpdcli repo for $(dpkg --print-architecture); skipping just that package"
-				fi
-			done
-			OPT_PKGS+=("${_upnp[@]}")
-			log "UPnP (upmpdcli): installing ${_upnp[*]}"
-		else
-			warn "upmpdcli has no candidate for $(dpkg --print-architecture); UPnP skipped"
-			echo "---- apt-cache policy upmpdcli ----"; apt-cache policy upmpdcli 2>&1; echo "-----------------------------------"
-			rm -f /etc/apt/sources.list.d/upmpdcli.sources
-		fi
-	else
-		warn "upmpdcli repo setup failed; UPnP will be skipped"
-		_keep=(); for p in "${OPT_PKGS[@]}"; do case "$p" in upmpdcli|upmpdcli-tidal|upmpdcli-qobuz) ;; *) _keep+=("$p");; esac; done; OPT_PKGS=("${_keep[@]}")
-	fi
-fi
 
 apt-get update
 # FUSE filesystem drivers, installed ONLY for what the running kernel can't
@@ -1430,6 +1358,65 @@ if ! moode_ver_ok shairport-sync "$SPS_MOODE_VER"; then
 fi
 
 #----------------------------------------------------------------------------#
+# Phase 1k3 - upmpdcli (UPnP/OpenHome renderer)
+#----------------------------------------------------------------------------#
+# Not in Debian. Replay moOde's pkgbuild recipes (libnpupnp, libupnpp, upmpdcli):
+# upstream git tag, whose tree carries its own debian/, re-versioned moode1. Only
+# delta: no upmpdcli-config, a desktop config editor that needs the Qt5 dev files.
+# The unit stays disabled: the worker starts it with UPnP.
+LIBNPUPNP_MOODE_VER="6.2.3-1moode1"
+LIBUPNPP_MOODE_VER="1.0.3-1moode1"
+UPMPDCLI_MOODE_VER="1.9.17-1moode1"
+upnp_up_to_date() {
+	dpkg_ver_is libnpupnp13 "$LIBNPUPNP_MOODE_VER" && dpkg_ver_is libupnpp17 "$LIBUPNPP_MOODE_VER" \
+		&& dpkg_ver_is upmpdcli "$UPMPDCLI_MOODE_VER" && dpkg_ver_is upmpdcli-qobuz "$UPMPDCLI_MOODE_VER" \
+		&& dpkg_ver_is upmpdcli-tidal "$UPMPDCLI_MOODE_VER"
+}
+# upnp_clone <repo> <tag prefix> <moode version>
+upnp_clone() {
+	git clone -q --depth 1 -b "$2-v${3%%-*}" "https://framagit.org/medoc92/$1.git" "$UPNP_BLD/$1"
+}
+# upnp_build <repo> <moode version>
+upnp_build() {
+	( cd "$UPNP_BLD/$1" \
+		&& DEBEMAIL="moode@moodeaudio.org" DEBFULLNAME="moOde" \
+			dch -b -v "$2" -D unstable "Rebuild for moOde." \
+		&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
+		&& dpkg-buildpackage -b -us -uc )
+}
+if [ "$INSTALL_UPNP" = 1 ] && ! upnp_up_to_date; then
+	log "Phase 1k3: upmpdcli $UPMPDCLI_MOODE_VER"
+	apt-mark unhold upmpdcli >/dev/null 2>&1 || true
+	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot git
+	UPNP_BLD="$(mktemp -d)"
+	chmod 755 "$UPNP_BLD"   # apt reads the local .debs as _apt
+	# --allow-downgrades: a box served by the old apt repo may hold newer builds.
+	UPNP_APT="$APT_INSTALL --allow-downgrades"
+	if { upnp_clone npupnp libnpupnp "$LIBNPUPNP_MOODE_VER" \
+			&& upnp_clone libupnpp libupnpp "$LIBUPNPP_MOODE_VER" \
+			&& upnp_clone upmpdcli upmpdcli "$UPMPDCLI_MOODE_VER" \
+			&& sed -i '/qt5-qmake/d; /qtbase5-dev/d' "$UPNP_BLD/upmpdcli/debian/control" \
+			&& sed -i 's/-Dconfgui=true/-Dconfgui=false/' "$UPNP_BLD/upmpdcli/debian/rules" \
+			&& rm "$UPNP_BLD/upmpdcli/debian/upmpdcli-config.install" \
+			&& upnp_build npupnp "$LIBNPUPNP_MOODE_VER" \
+			&& $UPNP_APT "$UPNP_BLD"/libnpupnp13_*.deb "$UPNP_BLD"/libnpupnp-dev_*.deb \
+			&& upnp_build libupnpp "$LIBUPNPP_MOODE_VER" \
+			&& $UPNP_APT "$UPNP_BLD"/libupnpp17_*.deb "$UPNP_BLD"/libupnpp-dev_*.deb \
+			&& upnp_build upmpdcli "$UPMPDCLI_MOODE_VER" \
+			&& $UPNP_APT "$UPNP_BLD"/upmpdcli_*.deb "$UPNP_BLD"/upmpdcli-qobuz_*.deb "$UPNP_BLD"/upmpdcli-tidal_*.deb
+		} > "$REPO_DIR/build-upmpdcli.log" 2>&1 && upnp_up_to_date; then
+		systemctl disable --now upmpdcli >/dev/null 2>&1 || true
+		log "Built upmpdcli $UPMPDCLI_MOODE_VER"
+	elif dpkg-query -W -f='${Status}' upmpdcli 2>/dev/null | grep -q ' installed'; then
+		warn "upmpdcli build failed (installed version kept; see $REPO_DIR/build-upmpdcli.log)"
+	else
+		warn "upmpdcli build failed (UPnP unavailable; see $REPO_DIR/build-upmpdcli.log)"
+	fi
+	apt-get purge -y libupnpp-dev libnpupnp-dev libnpupnp-build-deps >/dev/null 2>&1 || true
+	rm -rf "$UPNP_BLD"
+fi
+
+#----------------------------------------------------------------------------#
 # Phase 1l - Package holds (moode-apt-mark) + optional system upgrade
 #----------------------------------------------------------------------------#
 # moOde freezes its own builds with moode-apt-mark (moode-player package), and
@@ -1878,7 +1865,7 @@ if [ "$INSTALL_SQUEEZELITE" = 1 ]; then
 	install -m 644 "$REPO_DIR/lib/systemd/system/squeezelite.overwrite.service" /etc/systemd/system/squeezelite.service
 	log "Deployed Squeezelite service unit (reads /etc/squeezelite.conf)"
 fi
-# upmpdcli: the lesbonscomptes package ships a STOCK /etc/upmpdcli.conf, but moOde
+# upmpdcli: the package ships a STOCK /etc/upmpdcli.conf, but moOde
 # needs its own (the friendlyname/ohproductroom template that chg-name +
 # upp-config.php sed, plus iconpath) - otherwise the name/icon are wrong and
 # chg-name's sed finds no matching line. Keyed on the icon marker.
