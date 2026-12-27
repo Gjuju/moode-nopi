@@ -2419,6 +2419,19 @@ if [ -r "$AVAIL_GOV_FILE" ]; then
 	fi
 fi
 
+# UPnP name: `sysutil.sh chg-name upnp` seds the OLD name, so upmpdcli.conf must
+# hold the DB's. moOde's template says "Moode9 UPNP" and the schema "Moode UPNP"
+# (on the Pi the postinstall writes the name), so renaming in the WebUI did nothing.
+if [ -f /etc/upmpdcli.conf ]; then
+	UPNP_NAME=$(sqlite3 "$SQLDB" "SELECT value FROM cfg_system WHERE param='upnpname'")
+	if [ -n "$UPNP_NAME" ] && ! grep -qxF "friendlyname = $UPNP_NAME" /etc/upmpdcli.conf; then
+		_upnp_name=$(printf '%s' "$UPNP_NAME" | sed 's/[\/&]/\\&/g')
+		sed -i -E "s/^(friendlyname|avfriendlyname|ohproductroom) = .*/\1 = $_upnp_name/" /etc/upmpdcli.conf
+		systemctl try-restart upmpdcli >/dev/null 2>&1 || true
+		log "UPnP name set to '$UPNP_NAME' in upmpdcli.conf"
+	fi
+fi
+
 #----------------------------------------------------------------------------#
 # Phase 5 - Directories and permissions
 #----------------------------------------------------------------------------#
