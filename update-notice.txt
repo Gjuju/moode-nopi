@@ -1,0 +1,3 @@
+# Notices shown with an available moode-nopi update (Configure > System), one per
+# line: "<release tag>: <text>". Read from main: push the line before the tag.
+10.3.9-nopi.1: Long update: MPD, alsa-lib, shairport-sync and upmpdcli are compiled on your device. Please be patient, or start it before you go to bed ;-)
