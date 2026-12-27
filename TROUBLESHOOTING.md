@@ -9,6 +9,7 @@ helps one board could harm another.
 **No sound**
 
 - [No sound: find where it stops](#no-sound-find-where-it-stops)
+- [PC with an ES8336 codec: built-in output is silent](#pc-with-an-es8336-codec-built-in-output-is-silent)
 - [Orange Pi 3 LTS: headphone jack is silent](#orange-pi-3-lts-headphone-jack-is-silent)
 
 **Other**
@@ -113,6 +114,61 @@ sudo alsactl store CARD
 ```
 
 Without this step, the old state can come back at the next boot.
+
+---
+
+## PC with an ES8336 codec: built-in output is silent
+
+- **Hardware:** PC whose built-in sound card is named `sofessx8336` in
+  `/proc/asound/cards`. Seen on a BMax B1 (Celeron N3350).
+- **Symptom:** moOde plays normally, but the headphone output is silent. A test may
+  only give a click at the beginning and at the end.
+- **Cause:** the codec has its own mixer, and it was left muted: its DAC volume is at 0
+  and its output switches are off. The moOde volume does not control them.
+- **Status:** fixed on a BMax B1 (December 2026).
+
+Stop the playback, take off your headphones, and save the current state:
+
+```bash
+sudo alsactl -f ~/alsa-before.state store sofessx8336
+```
+
+Turn on the output, with a low DAC volume to begin with:
+
+```bash
+amixer -c sofessx8336 cset name='Left Headphone Mixer Left DAC Switch' on
+amixer -c sofessx8336 cset name='Right Headphone Mixer Right DAC Switch' on
+amixer -c sofessx8336 cset name='Headphone Switch' on
+amixer -c sofessx8336 cset name='Headphone Playback Volume' 3,3
+amixer -c sofessx8336 cset name='Headphone Mixer Volume' 11,11
+amixer -c sofessx8336 cset name='DAC Playback Volume' 150,150
+speaker-test -D plughw:sofessx8336 -c 2 -t wav -l 1
+```
+
+If you hear a voice:
+
+1. In **Configure → Audio**, set **Volume type** to *Software*: the hardware volume of
+   this codec only has 4 steps. Then set the moOde volume low.
+2. Set the DAC volume to its maximum (0 dB), and let moOde control the volume:
+
+   ```bash
+   amixer -c sofessx8336 cset name='DAC Playback Volume' 192,192
+   ```
+
+3. Keep the change:
+
+   ```bash
+   sudo alsactl store sofessx8336
+   ```
+
+If it does not help, go back to the saved state:
+
+```bash
+sudo alsactl -I -f ~/alsa-before.state restore sofessx8336
+```
+
+This output only runs at 48 kHz: other sample rates are converted, so resampling to
+88.2 or 96 kHz brings nothing here.
 
 ---
 
