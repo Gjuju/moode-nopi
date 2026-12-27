@@ -68,6 +68,8 @@ To update later: `git pull && sudo ./install.sh --update`.
 
 ## Need help?
 
+- **No sound, slow boot, or another hardware problem** → check
+  [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) first
 - **Question, install help, idea** → [Discussions](https://github.com/Gjuju/moode-nopi/discussions)
 - **Bug specific to non-Pi hardware** → an issue with a `sudo ./report.sh --upload`
   diagnostics report, see [SUPPORT.md](./SUPPORT.md)

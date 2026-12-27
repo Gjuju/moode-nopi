@@ -17,6 +17,9 @@ are not supported** — their newer toolchains break the pinned source builds
 suites only. Your diagnostics report shows `Base OS = SUPPORTED` / `UNSUPPORTED`
 at the top; bug reports on an unsupported base will be closed.
 
+For known problems on specific hardware, check
+[TROUBLESHOOTING.md](./TROUBLESHOOTING.md) first.
+
 Please pick the right channel — it keeps the bug tracker usable and gets you a
 better answer.
 
