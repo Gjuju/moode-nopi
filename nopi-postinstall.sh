@@ -37,6 +37,7 @@ NOPI_PI_STEPS=(
 	r1038-source-ctl-rename
 	r1038-spotify-svc-off
 	r1038-radio-orphans
+	nopi-upmpdcli-repo
 )
 
 # Upstream import_stations(), update mode
@@ -196,6 +197,17 @@ pi_r1038_radio_orphans() {
 			"/var/local/www/imagesw/radio-logos/thumbs/$_n".* "/var/local/www/imagesw/radio-logos/thumbs/${_n}_sm".* \
 			"/var/lib/mpd/music/RADIO/$_n".pls
 	done
+}
+
+#------------------------------------------------------------------------------#
+# nopi only (no upstream counterpart)
+#------------------------------------------------------------------------------#
+
+# upmpdcli is built from source (install.sh Phase 1k3): drop the lesbonscomptes apt
+# repo earlier installers added, every apt-get update waits on it when it is down
+pi_nopi_upmpdcli_repo() {
+	rm -f /etc/apt/sources.list.d/upmpdcli.sources /etc/apt/sources.list.d/upmpdcli.list \
+		/usr/share/keyrings/lesbonscomptes.gpg
 }
 
 #------------------------------------------------------------------------------#
