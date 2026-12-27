@@ -3103,6 +3103,11 @@ systemctl daemon-reload
 
 log "Phase 7: starting services"
 
+# Stop playback before MPD is restarted below: what was playing would come back
+# PAUSED (restore_paused in mpd.conf), and resuming a paused radio replays the old
+# buffer, then skips to the next station.
+mpc -q stop >/dev/null 2>&1 || true
+
 systemctl enable --now nginx "php${PHP_VER}-fpm" avahi-daemon
 # Do NOT let systemd autostart mpd - match the Pi, where mpd.service is not
 # enabled and the worker starts it during its own startup (After=network-online).
