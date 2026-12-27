@@ -225,7 +225,7 @@ if ($_SESSION['invert_polarity'] == '1') {
 	$dsp = 'Graphic EQ &rarr; ';
 	$outputMode = ($_SESSION['peppy_display'] == '1' || $_SESSION['enable_peppyalsa'] == '1') ? $_SESSION['alsa_output_mode'] : 'plughw';
 } else if (getCamillaDspConfigName($_SESSION['camilladsp']) != 'Off') {
-	$dsp = Eq::isActive() ? 'Equalizer &rarr; ' : 'CamillaDSP &rarr; ';
+	$dsp = Eq::isActive() ? (Eq::getBase() == 'off' ? 'Equalizer &rarr; ' : 'Equalizer &rarr; CamillaDSP &rarr; ') : 'CamillaDSP &rarr; ';
 	$outputMode = $_SESSION['alsa_output_mode'];
 } else {
 	$dsp = '';
@@ -476,7 +476,8 @@ if ($optionArg == '-json') {
 function getEqAndCamillaDsp($dbh) {
 	if (Eq::isActive()) {
 		$eq = new Eq($dbh);
-		return array($eq->getCurves()[$eq->getActiveId()] ?? 'on', 'off');
+		$base = Eq::getBase();
+		return array($eq->getCurves()[$eq->getActiveId()] ?? 'on', $base == 'off' ? 'off' : getCamillaDspConfigName($base));
 	}
 	return array('off', getCamillaDspConfigName($_SESSION['camilladsp']));
 }

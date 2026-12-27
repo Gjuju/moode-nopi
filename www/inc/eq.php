@@ -16,6 +16,10 @@ class Eq {
 	const CONFIG_FILE = '__equalizer__.yml';
 	const BAND_TYPES = array('Peaking', 'Lowshelf', 'Highshelf', 'LowshelfFO', 'HighshelfFO', 'Tilt');
 	const MAX_BANDS = 32;
+	// The CamillaDSP config the Equalizer runs on top of ('off' when none)
+	const BASE_PARAM = 'camilladsp_eq_base';
+	const STEP_DESCRIPTION = 'moOde Equalizer';
+	const FILTER_PREFIX = 'moode_eq_';
 
 	private $dbh;
 
@@ -35,53 +39,124 @@ class Eq {
 		if (self::isActive()) {
 			return false;
 		}
-		return !CamillaDsp::isSupported() || allowDspInAlsaChain() == false || $_SESSION['camilladsp'] != 'off' ||
+		return !CamillaDsp::isSupported() || allowDspInAlsaChain() == false || !self::wrappable($_SESSION['camilladsp']) ||
 			$_SESSION['crossfeed'] != 'Off' || $_SESSION['eqfa12p'] != 'Off' || $_SESSION['alsaequal'] != 'Off';
 	}
 
-	// Turn the Equalizer on with a curve, or off with 0 (session open)
+	// Configs the Equalizer can run on top of: Off, or a config of its own (not Custom, not Headbox's)
+	private static function wrappable($config) {
+		return !in_array($config, array('custom', 'headbox.yml', self::CONFIG_FILE));
+	}
+
+	// The config the Equalizer runs on top of, 'off' when none or when its file is gone
+	static function getBase() {
+		$base = $_SESSION[self::BASE_PARAM] ?? 'off';
+		if ($base == 'off') {
+			return 'off';
+		}
+		$cdsp = new CamillaDsp($base, $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
+		if (basename($base) == $base && is_file($cdsp->getConfigsLocationsFileName() . $base)) {
+			return $base;
+		}
+		workerLog('eq: CamillaDSP config ' . $base . ' not found, the Equalizer runs on its own');
+		return 'off';
+	}
+
+	// Why a config cannot be the base: '' when it can
+	private function baseError($cdsp, $base) {
+		if ($base == 'off') {
+			return '';
+		}
+		if (!self::wrappable($base) || basename($base) != $base || !is_file($cdsp->getConfigsLocationsFileName() . $base)) {
+			return 'it is not available.';
+		}
+		$ymlCfg = yaml_parse_file($cdsp->getConfigsLocationsFileName() . $base);
+		if (($ymlCfg['devices']['capture']['channels'] ?? 0) != 2) {
+			return 'it does not have 2 capture channels.';
+		}
+		if ($cdsp->checkConfigFile($base)['valid'] != CDSP_CHECK_VALID) {
+			return 'it is not valid.';
+		}
+		return '';
+	}
+
+	// Turn the Equalizer on with a curve, on top of the active CamillaDSP config, or off with 0 (session open)
 	function selectCurve($newCurve, $cdsp) {
 		if ($newCurve == (self::isActive() ? $this->getActiveId() : 0)) {
 			return;
 		}
 		$currentMode = $_SESSION['camilladsp'];
-		$newMode = $newCurve == 0 ? 'off' : self::CONFIG_FILE;
-		if ($newCurve != 0) {
+		if ($newCurve == 0) {
+			// Back to the config it ran on top of
+			$newMode = self::getBase();
+			phpSession('write', self::BASE_PARAM, 'off');
+		} else {
+			if (!self::isActive()) {
+				$error = $this->baseError($cdsp, $currentMode);
+				if ($error != '') {
+					$_SESSION['notify']['title'] = NOTIFY_TITLE_ALERT;
+					$_SESSION['notify']['msg'] = 'The Equalizer cannot run on top of this CamillaDSP config: ' . $error;
+					return;
+				}
+				phpSession('write', self::BASE_PARAM, $currentMode);
+			}
 			$this->setActive($newCurve);
 			$this->writeConfig();
+			$newMode = self::CONFIG_FILE;
 		}
 		phpSession('write', 'camilladsp', $newMode);
 		$cdsp->activateConfig($newMode, $currentMode);
 	}
 
-	// Generate the CamillaDSP config of a curve (the active one by default), with the moOde devices
+	// Generate the CamillaDSP config of a curve (the active one by default): the base config, or
+	// the template with the moOde devices, with the Equalizer at the start of its pipeline
 	function writeConfig($curve = null) {
+		$base = self::getBase();
 		$cdsp = new CamillaDsp(self::CONFIG_FILE, $_SESSION['cardnum'], $_SESSION['camilladsp_quickconv']);
-		$cdsp->newConfig(self::CONFIG_FILE);
-		$this->writeFilters($cdsp->getCurrentConfigFileName(), $curve ?? $this->getCurve($this->getActiveId()));
-		$cdsp->setPlaybackDevice($_SESSION['cardnum'], $_SESSION['alsa_output_mode']);
+		if ($base == 'off') {
+			$cdsp->newConfig(self::CONFIG_FILE);
+		} else {
+			$cdsp->copyConfig($base, self::CONFIG_FILE);
+		}
+		$this->writeFilters($cdsp->getCurrentConfigFileName(), $curve ?? $this->getCurve($this->getActiveId()), $base == 'off');
+		if ($base == 'off' || $_SESSION['cdsp_fix_playback'] == 'Yes') {
+			$cdsp->setPlaybackDevice($_SESSION['cardnum'], $_SESSION['alsa_output_mode']);
+		}
 	}
 
-	// Apply a curve being edited: keep the devices of the config, then reload it
+	// Apply a curve being edited: keep the rest of the config, then reload it
 	function previewConfig($cdsp, $curve) {
 		$this->writeFilters($cdsp->getConfigsLocationsFileName() . self::CONFIG_FILE, $curve);
 		$cdsp->reloadConfig();
 	}
 
-	private function writeFilters($configFileName, $curve) {
+	// Replace the Equalizer filters and pipeline steps, or all of them for the template
+	private function writeFilters($configFileName, $curve, $replaceAll = false) {
 		$ymlCfg = yaml_parse_file($configFileName);
+		$filters = $replaceAll ? array() : ($ymlCfg['filters'] ?? array());
+		$pipeline = array();
+		foreach ($replaceAll ? array() : ($ymlCfg['pipeline'] ?? array()) as $step) {
+			if (($step['description'] ?? '') == self::STEP_DESCRIPTION) {
+				foreach ($step['names'] ?? array() as $name) {
+					unset($filters[$name]);
+				}
+			} else {
+				$pipeline[] = $step;
+			}
+		}
+
+		$eqFilters = array(self::FILTER_PREFIX . 'gain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
+		foreach ($curve['bands'] ?? array() as $i => $band) {
+			$eqFilters[self::FILTER_PREFIX . 'band_' . ($i + 1)] = self::filterConfig($band);
+		}
+		$names = array_keys($eqFilters);
 		$ymlCfg['title'] = 'Equalizer';
 		$ymlCfg['description'] = 'Equalizer curve: ' . ($curve['name'] ?? 'none');
-		$ymlCfg['filters'] = array('mastergain' => array('type' => 'Gain', 'parameters' => array('gain' => $curve['gain'] ?? 0)));
-		$names = array('mastergain');
-		foreach ($curve['bands'] ?? array() as $i => $band) {
-			$name = 'band_' . ($i + 1);
-			$ymlCfg['filters'][$name] = self::filterConfig($band);
-			$names[] = $name;
-		}
-		$ymlCfg['pipeline'] = array(
-			array('type' => 'Filter', 'channels' => array(0), 'names' => $names),
-			array('type' => 'Filter', 'channels' => array(1), 'names' => $names));
+		$ymlCfg['filters'] = $eqFilters + $filters;
+		$ymlCfg['pipeline'] = array_merge(array(
+			array('type' => 'Filter', 'description' => self::STEP_DESCRIPTION, 'channels' => array(0), 'names' => $names),
+			array('type' => 'Filter', 'description' => self::STEP_DESCRIPTION, 'channels' => array(1), 'names' => $names)),
+			$pipeline);
 		$yaml = preg_replace('/^---\s*\R/', '', yaml_emit($ymlCfg));
 		file_put_contents($configFileName, preg_replace('/\R\.\.\.\s*$/', "\n", $yaml));
 	}

@@ -435,6 +435,7 @@ function autoConfigSettings() {
 		'CamillaDSP',
 		['requires' => ['camilladsp'], 'handler' => 'setSessVarSql'],
 		['requires' => ['camilladsp_volume_sync'], 'handler' => 'setSessVarSql'],
+		['requires' => ['camilladsp_eq_base'], 'handler' => 'setSessVarSql'],
 		['requires' => ['camilladsp_quickconv'], 'handler' => function($values) {
 			// Convert string to comma delimited and trim any leading or trailing single quotes
 			$values['camilladsp_quickconv'] = trim(str_replace(';', ',', $values['camilladsp_quickconv']), "'");
