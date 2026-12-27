@@ -96,7 +96,7 @@ if ($curveId) {
 } else if ($canSwitch) {
 	$_live_msg = 'Pick a curve to turn the Equalizer on, or New to create one.';
 } else {
-	$_live_msg = 'The Equalizer cannot be turned on while another DSP or CamillaDSP config is in use (see Audio Config).';
+	$_live_msg = 'The Equalizer cannot be turned on with another DSP, Custom, Headbox or multiroom in use (see Audio Config).';
 }
 $_disable_remove = count($curves) < 2 ? 'disabled' : '';
 foreach (Eq::BAND_TYPES as $type) {
