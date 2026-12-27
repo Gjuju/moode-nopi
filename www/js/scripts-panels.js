@@ -2105,7 +2105,7 @@ jQuery(document).ready(function($) { 'use strict';
 
 	// Prevent click on the menu checkmark from causing default moOde cover to be displayed
 	$(document).on('click',
-		'#menu-check-cdsp, #menu-check-consume, #menu-check-repeat, #menu-check-single, #menu-check-recorder',
+		'#menu-check-cdsp, #menu-check-consume, #menu-check-repeat, #menu-check-single, #menu-check-recorder, .menu-check-eq',
 		function(e) {
 			 e.stopImmediatePropagation();
 		}
@@ -2115,14 +2115,15 @@ jQuery(document).ready(function($) { 'use strict';
 	$('#dropdown-cdsp-btn').click(function(e) {
 		var ul = $('#dropdown-cdsp-menu');
 
-		// Checked item
+		// Checked item (with the Equalizer on, the config it runs on top of)
+		var cdspActive = SESSION.json['camilladsp'] == '__equalizer__.yml' ? (SESSION.json['camilladsp_eq_base'] || 'off') : SESSION.json['camilladsp'];
 		$('.dropdown-cdsp-line span').remove();
 		$('#dropdown-cdsp-menu li').each(function () {
-			var configName = SESSION.json['camilladsp'] == 'off' ? 'Off' : SESSION.json['camilladsp'].slice(0, -4);
+			var configName = cdspActive == 'off' ? 'Off' : cdspActive.slice(0, -4);
 			var selectedConfig = configName.charAt(0).toUpperCase() + configName.slice(1);
 			if ($(this).text() == selectedConfig) {
-				var selectedHTML = $('a[data-cdspconfig="' + SESSION.json['camilladsp'] + '"]').html();
-				$('a[data-cdspconfig="' + SESSION.json['camilladsp'] + '"]').html(selectedHTML +
+				var selectedHTML = $('a[data-cdspconfig="' + cdspActive + '"]').html();
+				$('a[data-cdspconfig="' + cdspActive + '"]').html(selectedHTML +
 					'<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>');
 			}
 		});

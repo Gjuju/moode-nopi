@@ -341,6 +341,7 @@ body.rmwide #renderer-oformat.ss-npicon:before {
 #dropdown-eq-btn {right:8.5rem!important;top:env(safe-area-inset-top)!important;}
 #dropdown-eq-menu {max-height:calc(100vh - 12rem);overflow:scroll;min-width:14rem!important;padding-top:.5em;}
 .dropdown-eq-line {padding-left:1em;}
+.menu-check-eq {display:inline;position:absolute;right:.45rem;}
 #icon-headbox-open {
 	position:absolute;
 	top:env(safe-area-inset-top)!important;

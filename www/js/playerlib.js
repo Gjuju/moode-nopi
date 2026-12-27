@@ -3580,6 +3580,15 @@ $(document).on('click', '.context-menu a', function(e) {
 					cache: false,
 					data: {'cdspconfig': selectedConfig},
 					success: function(data) {
+						// With the Equalizer on, the choice is its base, or turns it off (Headbox, Custom)
+						if (SESSION.json['camilladsp'] == '__equalizer__.yml') {
+							if (selectedConfig == 'headbox.yml' || selectedConfig == 'custom') {
+								SESSION.json['camilladsp'] = selectedConfig;
+								SESSION.json['camilladsp_eq_base'] = 'off';
+							} else {
+								SESSION.json['camilladsp_eq_base'] = selectedConfig;
+							}
+						}
 						$('.dropdown-cdsp-line span').remove();
 						var selectedHTML = $('a[data-cdspconfig="' + selectedConfig + '"]').html();
 						$('a[data-cdspconfig="' + selectedConfig + '"]').html(selectedHTML +
@@ -3602,6 +3611,16 @@ $(document).on('click', '.context-menu a', function(e) {
 					cache: false,
 					data: {'curve_id': selectedCurve},
 					success: function(data) {
+						// Keep the CamillaDSP menu check on the config under the Equalizer
+						if (selectedCurve == 0) {
+							if (SESSION.json['camilladsp'] == '__equalizer__.yml') {
+								SESSION.json['camilladsp'] = SESSION.json['camilladsp_eq_base'] || 'off';
+								SESSION.json['camilladsp_eq_base'] = 'off';
+							}
+						} else if (SESSION.json['camilladsp'] != '__equalizer__.yml') {
+							SESSION.json['camilladsp_eq_base'] = SESSION.json['camilladsp'];
+							SESSION.json['camilladsp'] = '__equalizer__.yml';
+						}
 						$('#dropdown-eq-menu .menu-check-eq').remove();
 						selectedLink.append('<span class="menu-check-eq"><i class="fa-solid fa-sharp fa-check"></i></span>');
 					},
