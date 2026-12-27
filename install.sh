@@ -1363,14 +1363,19 @@ fi
 # Not in Debian. Replay moOde's pkgbuild recipes (libnpupnp, libupnpp, upmpdcli):
 # upstream git tag, whose tree carries its own debian/, re-versioned moode1. Only
 # delta: no upmpdcli-config, a desktop config editor that needs the Qt5 dev files.
+# python3-libupnpp is what moOde's upnp_albumart.py reads the cover URL with; it does
+# not build on libupnpp 1.x. moOde's own upmpdcli and python3-libupnpp binaries use
+# 0.26.7 (libupnpp16) too, whatever the 1.0.3 of the recipe.
 # The unit stays disabled: the worker starts it with UPnP.
 LIBNPUPNP_MOODE_VER="6.2.3-1moode1"
-LIBUPNPP_MOODE_VER="1.0.3-1moode1"
+LIBUPNPP_MOODE_VER="0.26.7-1moode1"
 UPMPDCLI_MOODE_VER="1.9.17-1moode1"
+PYUPNPP_MOODE_VER="0.26.1-1moode1"
+PYUPNPP_PATCH_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/c7b2ecb47d28a783c89a8a324ad0b8bbf6b80d88/packages/libupnpp-bindings/debian.rules.mesonoutput.patch"
 upnp_up_to_date() {
-	dpkg_ver_is libnpupnp13 "$LIBNPUPNP_MOODE_VER" && dpkg_ver_is libupnpp17 "$LIBUPNPP_MOODE_VER" \
+	dpkg_ver_is libnpupnp13 "$LIBNPUPNP_MOODE_VER" && dpkg_ver_is libupnpp16 "$LIBUPNPP_MOODE_VER" \
 		&& dpkg_ver_is upmpdcli "$UPMPDCLI_MOODE_VER" && dpkg_ver_is upmpdcli-qobuz "$UPMPDCLI_MOODE_VER" \
-		&& dpkg_ver_is upmpdcli-tidal "$UPMPDCLI_MOODE_VER"
+		&& dpkg_ver_is upmpdcli-tidal "$UPMPDCLI_MOODE_VER" && dpkg_ver_is python3-libupnpp "$PYUPNPP_MOODE_VER"
 }
 # upnp_clone <repo> <tag prefix> <moode version>
 upnp_clone() {
@@ -1386,8 +1391,8 @@ upnp_build() {
 }
 if [ "$INSTALL_UPNP" = 1 ] && ! upnp_up_to_date; then
 	log "Phase 1k3: upmpdcli $UPMPDCLI_MOODE_VER"
-	apt-mark unhold upmpdcli >/dev/null 2>&1 || true
-	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot git
+	apt-mark unhold upmpdcli python3-libupnpp >/dev/null 2>&1 || true
+	$APT_INSTALL build-essential dpkg-dev devscripts equivs fakeroot git patch
 	UPNP_BLD="$(mktemp -d)"
 	chmod 755 "$UPNP_BLD"   # apt reads the local .debs as _apt
 	# --allow-downgrades: a box served by the old apt repo may hold newer builds.
@@ -1395,15 +1400,20 @@ if [ "$INSTALL_UPNP" = 1 ] && ! upnp_up_to_date; then
 	if { upnp_clone npupnp libnpupnp "$LIBNPUPNP_MOODE_VER" \
 			&& upnp_clone libupnpp libupnpp "$LIBUPNPP_MOODE_VER" \
 			&& upnp_clone upmpdcli upmpdcli "$UPMPDCLI_MOODE_VER" \
+			&& upnp_clone libupnpp-bindings libupnpp-bindings "$PYUPNPP_MOODE_VER" \
+			&& wget -q -O "$UPNP_BLD/bindings.patch" "$PYUPNPP_PATCH_URL" \
+			&& patch -d "$UPNP_BLD/libupnpp-bindings" -p1 < "$UPNP_BLD/bindings.patch" \
 			&& sed -i '/qt5-qmake/d; /qtbase5-dev/d' "$UPNP_BLD/upmpdcli/debian/control" \
 			&& sed -i 's/-Dconfgui=true/-Dconfgui=false/' "$UPNP_BLD/upmpdcli/debian/rules" \
 			&& rm "$UPNP_BLD/upmpdcli/debian/upmpdcli-config.install" \
 			&& upnp_build npupnp "$LIBNPUPNP_MOODE_VER" \
 			&& $UPNP_APT "$UPNP_BLD"/libnpupnp13_*.deb "$UPNP_BLD"/libnpupnp-dev_*.deb \
 			&& upnp_build libupnpp "$LIBUPNPP_MOODE_VER" \
-			&& $UPNP_APT "$UPNP_BLD"/libupnpp17_*.deb "$UPNP_BLD"/libupnpp-dev_*.deb \
+			&& $UPNP_APT "$UPNP_BLD"/libupnpp16_*.deb "$UPNP_BLD"/libupnpp-dev_*.deb \
 			&& upnp_build upmpdcli "$UPMPDCLI_MOODE_VER" \
-			&& $UPNP_APT "$UPNP_BLD"/upmpdcli_*.deb "$UPNP_BLD"/upmpdcli-qobuz_*.deb "$UPNP_BLD"/upmpdcli-tidal_*.deb
+			&& $UPNP_APT "$UPNP_BLD"/upmpdcli_*.deb "$UPNP_BLD"/upmpdcli-qobuz_*.deb "$UPNP_BLD"/upmpdcli-tidal_*.deb \
+			&& upnp_build libupnpp-bindings "$PYUPNPP_MOODE_VER" \
+			&& $UPNP_APT "$UPNP_BLD"/python3-libupnpp_*.deb
 		} > "$REPO_DIR/build-upmpdcli.log" 2>&1 && upnp_up_to_date; then
 		systemctl disable --now upmpdcli >/dev/null 2>&1 || true
 		log "Built upmpdcli $UPMPDCLI_MOODE_VER"
