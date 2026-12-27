@@ -80,6 +80,9 @@ const NOPI_REPO_URL      = 'https://github.com/Gjuju/moode-nopi.git';
 // call more than once a day per check.
 const NOPI_LATEST_CACHE  = '/var/local/www/nopi_latest';
 const MOODE_UPDATE_CACHE = '/var/local/www/moode_update';
+// Release notices, "<tag>: <text>" lines (update-notice.txt on our main branch)
+const NOPI_NOTICE_URL    = 'https://raw.githubusercontent.com/Gjuju/moode-nopi/main/update-notice.txt';
+const NOPI_NOTICE_CACHE  = '/var/local/www/nopi_notice';
 const NOPI_LATEST_MAXAGE = 86400; // 1 day
 
 // Running moode-nopi release = the git tag, stamped into a plain file by
@@ -143,6 +146,29 @@ function getNopiLatest() {
 function getNopiUpdate() {
 	$latest = getNopiLatest();
 	return nopiVerCmp($latest, getNopiRel()) === 1 ? $latest : '';
+}
+
+// Notices of every release after the running one, up to $latest (raw text).
+// Fetched again each time getNopiLatest() has renewed its own cache.
+function getNopiNotices($latest) {
+	$cache = NOPI_NOTICE_CACHE;
+	if (!is_file($cache) || filemtime($cache) < filemtime(NOPI_LATEST_CACHE)) {
+		$data = @file_get_contents(NOPI_NOTICE_URL, false, stream_context_create(['http' => ['timeout' => 8]]));
+		if ($data === false) {
+			$data = is_file($cache) ? file_get_contents($cache) : ''; // keep last known on failure
+		}
+		@file_put_contents($cache, $data);
+	} else {
+		$data = file_get_contents($cache);
+	}
+	$notices = [];
+	preg_match_all('/^(\d+\.\d+\.\d+-nopi\.\d+): (.+)$/m', $data, $lines, PREG_SET_ORDER);
+	foreach ($lines as $line) {
+		if (nopiVerCmp($line[1], getNopiRel()) === 1 && nopiVerCmp($line[1], $latest) !== 1) {
+			$notices[] = trim($line[2]);
+		}
+	}
+	return $notices;
 }
 
 // --- upstream moOde update (reuse moOde's own official channel) -----------------
