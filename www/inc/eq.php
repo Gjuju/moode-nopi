@@ -62,6 +62,16 @@ class Eq {
 		return 'off';
 	}
 
+	// What the header shows, the same for all sessions (curve_id 0: Equalizer off)
+	function getHeaderState() {
+		return array(
+			'camilladsp' => $_SESSION['camilladsp'],
+			'eq_base' => $_SESSION[self::BASE_PARAM] ?? 'off',
+			'eq_curve_id' => self::isActive() ? intval($this->getActiveId()) : 0,
+			'eq_available' => $_SESSION['camilladsp'] != 'off' && !self::ctlDisabled()
+		);
+	}
+
 	// Why a config cannot be the base: '' when it can
 	private function baseError($cdsp, $base) {
 		if ($base == 'off') {

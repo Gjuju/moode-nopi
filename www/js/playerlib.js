@@ -670,17 +670,21 @@ function engineCmd() {
 					break;
 				case 'cdsp_update_config':
 					notify(NOTIFY_TITLE_INFO, 'cdsp_update_config', cmd[1], NOTIFY_DURATION_DEFAULT);
-					// Switching to/from Off: the config is not in the command
-					$.getJSON('command/cfg-table.php?cmd=get_cfg_system_value', {'param': 'camilladsp'}, function(data) {
-						SESSION.json['camilladsp'] = data;
-						updHeadboxIcon(data);
-					});
+					syncCdspHeader();
+					// Fetch again for robustness
+					setTimeout(function() {
+						syncCdspHeader();
+					}, ONE_SEC_TIMEOUT);
 					break;
 				case 'cdsp_config_updated':
 					if (typeof(cmd[1]) != 'undefined') {
 						SESSION.json['camilladsp'] = cmd[1];
-						updHeadboxIcon(cmd[1]);
 					}
+					syncCdspHeader();
+					// Fetch again for robustness
+					setTimeout(function() {
+						syncCdspHeader();
+					}, ONE_SEC_TIMEOUT);
 					break;
 				case 'cdsp_config_update_failed':
 					notify(NOTIFY_TITLE_ALERT, 'cdsp_config_update_failed');
@@ -769,17 +773,39 @@ function engineCmd() {
 	});
 }
 
-// Headbox header icon, only on the Playback/Library pages
-function updHeadboxIcon(cdspConfig) {
-	if (GLOBAL.scriptSection != 'panels') {
+// CamillaDSP, Equalizer and Headbox in the header: always drawn from the back-end state,
+// in the session that made the change as in the others, so that they all agree
+var cdspHeaderRequest = 0;
+
+function syncCdspHeader() {
+	if ($('#dropdown-cdsp-btn').length == 0) {
 		return;
 	}
-	if (cdspConfig == 'headbox.yml') {
-		$('#icon-headbox-open').show();
-	} else {
-		$('#icon-headbox-open').hide();
-		Headbox.close();
-	}
+	var request = ++cdspHeaderRequest;
+	$.getJSON('command/camilla.php?cmd=get_header_state', function(state) {
+		// A newer request will bring the current state
+		if (request != cdspHeaderRequest) {
+			return;
+		}
+		SESSION.json['camilladsp'] = state['camilladsp'];
+		SESSION.json['camilladsp_eq_base'] = state['eq_base'];
+
+		$('#dropdown-cdsp-btn, #cdsp-menu-item').toggle(state['camilladsp'] != 'off');
+		$('#dropdown-eq-btn').toggle(state['eq_available']);
+		$('#icon-headbox-open').toggle(state['camilladsp'] == 'headbox.yml');
+		if (state['camilladsp'] != 'headbox.yml') {
+			Headbox.close();
+		}
+
+		// With the Equalizer on, the checked config is the one it runs on top of
+		var config = state['camilladsp'] == '__equalizer__.yml' ? state['eq_base'] : state['camilladsp'];
+		$('#menu-check-cdsp, .menu-check-eq').remove();
+		$('#dropdown-cdsp-menu a').filter(function() {
+			return $(this).attr('data-cdspconfig') == config;
+		}).append('<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>');
+		$('#dropdown-eq-menu a[data-eqcurve="' + parseInt(state['eq_curve_id']) + '"]').append(
+			'<span class="menu-check-eq"><i class="fa-solid fa-sharp fa-check"></i></span>');
+	});
 }
 
 // Clock radio header icon
@@ -3566,10 +3592,6 @@ $(document).on('click', '.context-menu a', function(e) {
 		case 'camilladsp_config':
 			var selectedConfig = $(this).data('cdspconfig');
 
-			updHeadboxIcon(selectedConfig);
-			// No Equalizer with Headbox or Custom
-			$('#dropdown-eq-btn').toggle(selectedConfig != 'headbox.yml' && selectedConfig != 'custom');
-
 			if (!$(this).html().includes('fa-check')) {
 				// DEBUG:
 				//console.log('change to ' + selectedConfig);
@@ -3580,19 +3602,7 @@ $(document).on('click', '.context-menu a', function(e) {
 					cache: false,
 					data: {'cdspconfig': selectedConfig},
 					success: function(data) {
-						// With the Equalizer on, the choice is its base, or turns it off (Headbox, Custom)
-						if (SESSION.json['camilladsp'] == '__equalizer__.yml') {
-							if (selectedConfig == 'headbox.yml' || selectedConfig == 'custom') {
-								SESSION.json['camilladsp'] = selectedConfig;
-								SESSION.json['camilladsp_eq_base'] = 'off';
-							} else {
-								SESSION.json['camilladsp_eq_base'] = selectedConfig;
-							}
-						}
-						$('.dropdown-cdsp-line span').remove();
-						var selectedHTML = $('a[data-cdspconfig="' + selectedConfig + '"]').html();
-						$('a[data-cdspconfig="' + selectedConfig + '"]').html(selectedHTML +
-							'<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>');
+						syncCdspHeader();
 					},
 					error: function() {
 						notify(NOTIFY_TITLE_ALERT, 'cdsp_config_update_failed', selectedConfig, NOTIFY_DURATION_MEDIUM);
@@ -3611,18 +3621,7 @@ $(document).on('click', '.context-menu a', function(e) {
 					cache: false,
 					data: {'curve_id': selectedCurve},
 					success: function(data) {
-						// Keep the CamillaDSP menu check on the config under the Equalizer
-						if (selectedCurve == 0) {
-							if (SESSION.json['camilladsp'] == '__equalizer__.yml') {
-								SESSION.json['camilladsp'] = SESSION.json['camilladsp_eq_base'] || 'off';
-								SESSION.json['camilladsp_eq_base'] = 'off';
-							}
-						} else if (SESSION.json['camilladsp'] != '__equalizer__.yml') {
-							SESSION.json['camilladsp_eq_base'] = SESSION.json['camilladsp'];
-							SESSION.json['camilladsp'] = '__equalizer__.yml';
-						}
-						$('#dropdown-eq-menu .menu-check-eq').remove();
-						selectedLink.append('<span class="menu-check-eq"><i class="fa-solid fa-sharp fa-check"></i></span>');
+						syncCdspHeader();
 					},
 					error: function() {
 						notify(NOTIFY_TITLE_ALERT, 'cdsp_config_update_failed', selectedLink.text(), NOTIFY_DURATION_MEDIUM);

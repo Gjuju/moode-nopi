@@ -44,6 +44,7 @@ jQuery(document).ready(function($) { 'use strict';
 			// This will cause MPD idle timeout and subsequent renderUI() which will refresh the time knob using current data
 			sendMpdCmd('subscribe dumy_channel');
 			getRendererVolume();
+			syncCdspHeader();
 		}
 	}
 
@@ -435,8 +436,9 @@ jQuery(document).ready(function($) { 'use strict';
 		//	notify(NOTIFY_TITLE_WELCOME, 'firstuse_welcome', NOTIFY_MSG_WELCOME, NOTIFY_DURATION_INFINITE);
 		}
 
-		// Headbox header icon
-		updHeadboxIcon(SESSION.json['camilladsp']);
+		// CamillaDSP, Equalizer and Headbox in the header
+		$('#icon-headbox-open').hide();
+		syncCdspHeader();
 	});
 
 	//
@@ -2114,19 +2116,6 @@ jQuery(document).ready(function($) { 'use strict';
 	// CamillaDSP config menu
 	$('#dropdown-cdsp-btn').click(function(e) {
 		var ul = $('#dropdown-cdsp-menu');
-
-		// Checked item (with the Equalizer on, the config it runs on top of)
-		var cdspActive = SESSION.json['camilladsp'] == '__equalizer__.yml' ? (SESSION.json['camilladsp_eq_base'] || 'off') : SESSION.json['camilladsp'];
-		$('.dropdown-cdsp-line span').remove();
-		$('#dropdown-cdsp-menu li').each(function () {
-			var configName = cdspActive == 'off' ? 'Off' : cdspActive.slice(0, -4);
-			var selectedConfig = configName.charAt(0).toUpperCase() + configName.slice(1);
-			if ($(this).text() == selectedConfig) {
-				var selectedHTML = $('a[data-cdspconfig="' + cdspActive + '"]').html();
-				$('a[data-cdspconfig="' + cdspActive + '"]').html(selectedHTML +
-					'<span id="menu-check-cdsp"><i class="fa-solid fa-sharp fa-check"></i></span>');
-			}
-		});
 
 		// First items
 		$('#dropdown-cdsp-menu li').each(function () {

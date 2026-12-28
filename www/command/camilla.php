@@ -32,6 +32,10 @@ switch ($_GET['cmd']) {
 			workerLog('camilla.php: Error: $_POST[cdspconfig] missing or empty');
 		}
 		break;
+	case 'get_header_state':
+		phpSession('open_ro');
+		echo json_encode((new Eq(sqlConnect()))->getHeaderState());
+		break;
 	case 'eq_set_curve':
 		// Equalizer menu of the header: Off (0) or a curve
 		if (isset($_POST['curve_id'])) {
