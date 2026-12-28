@@ -64,7 +64,8 @@ body {
 	#top-columns {
 		margin-top:1.25em;
 	}
-	#viewswitch {
+	#viewswitch,
+	#library-header {
 		margin-top:.5em;
 	}
 	#lib-albumcover {
@@ -181,6 +182,8 @@ body {
 	/* Library button and header text */
 	#current-tab {font-size:1.35rem;}
 	#library-header {font-size:1.11rem;}
+	/* Centered, shifted left only as needed to clear the CamillaDSP and Headbox icons */
+	#dropdown-cdsp-btn ~ #library-header {max-width:calc(100vw - 21.5rem);transform:translate(min(-50%, calc(50vw - 15rem - 100%)));}
 	/* Search input */
 	#lib-album-search input,
 	#pl-search input,
