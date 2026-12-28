@@ -1598,7 +1598,7 @@ done
 
 # Headbox - control panel for CamillaDSP, on moOde's image. After the configs:
 # its postinst drops headbox.yml there. Pure Python, the .deb fits any arch.
-HEADBOX_VER="0.7.3-1moode1"
+HEADBOX_VER="0.7.4-1moode1"
 if ! dpkg_ver_is headbox "$HEADBOX_VER"; then
 	HB_TMP="$(mktemp -d)"
 	chmod 755 "$HB_TMP"
