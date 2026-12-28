@@ -339,7 +339,8 @@ body.rmwide #renderer-oformat.ss-npicon:before {
 .cdsp-menu-background {background-image:url(../images/camilladsp.svg);background-repeat:no-repeat;background-position-y:top;background-position-x:50%;background-blend-mode:difference;background-size:5em;background-origin:content-box;}
 #menu-eq {font-size:1.25rem;color:var(--adapttext);}
 #dropdown-eq-btn {right:8.5rem!important;top:env(safe-area-inset-top)!important;}
-#dropdown-eq-menu {max-height:calc(100vh - 12rem);overflow-x:hidden;overflow-y:auto;min-width:14rem!important;padding-top:.5em;}
+/* Transparent background-image: Chrome then paints background-color under the scroll bar too */
+#dropdown-eq-menu {max-height:calc(100vh - 12rem);overflow-x:hidden;overflow-y:auto;background-image:linear-gradient(transparent,transparent);min-width:14rem!important;padding-top:.5em;}
 .dropdown-eq-line {padding-left:1em;}
 .menu-check-eq {display:inline;position:absolute;right:.45rem;}
 #icon-headbox-open {
