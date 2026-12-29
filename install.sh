@@ -3196,6 +3196,13 @@ if [ "$UPDATE" != 1 ]; then
 	done
 fi
 
+# Phase 3 re-laid the stock _sndaloop.conf, where the loopback is off. The worker only
+# renames it when the setting is toggled, so follow the DB here: otherwise MPD plays
+# into the output device alone and a multiroom sender transmits silence.
+if [ "$(sqlite3 "$SQLDB" "SELECT value FROM cfg_system WHERE param='alsa_loopback';" 2>/dev/null)" = On ]; then
+	sed -i '0,/_audioout__ {/s//_audioout {/' /etc/alsa/conf.d/_sndaloop.conf
+fi
+
 if [ "$NO_WORKER" -eq 1 ]; then
 	warn "Skipping worker (--no-worker). Start it later: systemctl start moode-worker"
 else
