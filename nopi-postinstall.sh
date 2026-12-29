@@ -9,7 +9,7 @@
 # upstream order. Each step runs once per DB and is recorded in nopi_postinstall;
 # a fresh DB records them all unrun (the schema is already current).
 #
-# Upstream reviewed up to: pkgbuild 8e6ac08 (2026-12-13)
+# Upstream reviewed up to: pkgbuild c5cac9a (2026-12-29, r1039)
 # Ported from r1035 on; earlier blocks are covered by install.sh's schema
 # migration (Phase 4).
 #
@@ -37,6 +37,7 @@ NOPI_PI_STEPS=(
 	r1038-source-ctl-rename
 	r1038-spotify-svc-off
 	r1038-radio-orphans
+	r1039-headbox-dpkg-old
 	nopi-upmpdcli-repo
 )
 
@@ -197,6 +198,12 @@ pi_r1038_radio_orphans() {
 			"/var/local/www/imagesw/radio-logos/thumbs/$_n".* "/var/local/www/imagesw/radio-logos/thumbs/${_n}_sm".* \
 			"/var/lib/mpd/music/RADIO/$_n".pls
 	done
+}
+
+# r1039: the cfg_plugin reload is the Phase 4 realign, the headbox hold is set by
+# install.sh. Remove the config an older headbox package left behind
+pi_r1039_headbox_dpkg_old() {
+	rm -f /usr/share/camilladsp/configs/headbox.yml.dpkg-old
 }
 
 #------------------------------------------------------------------------------#
