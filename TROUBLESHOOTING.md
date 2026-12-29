@@ -207,14 +207,16 @@ sudo alsactl store CARD
 - **Cause:** the `Master` volume of this codec amplifies: it goes up to +71 dB, and 0 dB is
   at about 6 %. moOde expects 0 dB at 100 %, and sets this volume to 100 % at startup when
   **Volume type** is *Software* or *CamillaDSP*.
-- **Status:** cause confirmed on a real board (December 2026), and the sound is clean at
-  3 %. The settings below have not been checked on the board yet.
+- **Status:** fixed on a real board with the settings below (December 2026). `Master` stays
+  at -2.25 dB and the sound is clean with the *Software* volume type. The level after a
+  reboot was checked with the *Hardware* type only.
 
 **Take off your headphones** until the last step. Then, in **Configure → Audio**, in this
 order:
 
 1. Set the ALSA **Max volume** to **6**. moOde then uses this level instead of 100 %.
-2. Set **Volume type** to *Software* or *CamillaDSP*. The volume knob keeps its full range.
+2. Set **Volume type** to *Software* or *CamillaDSP*, then **Max MPD volume** to **100** if
+   you had lowered it. The volume knob keeps its full range.
 3. Set the moOde volume low, play something, and check the card. `Master` must show a level
    close to 0 dB, for example `[-2.25dB]`:
 
@@ -226,9 +228,15 @@ If you need the *Hardware* volume type, for example for a multiroom receiver, se
 **Max MPD volume** to **6** as well, then set the volume to 3. The knob only has 6 useful
 steps, but the sender cannot push it any higher.
 
-Bluetooth and the multiroom receiver have their own **ALSA max volume**: Bluetooth in
-**Configure → Renderers**, the receiver in the Multiroom page. Set it to **6** there too
-before you use them.
+Bluetooth and the multiroom receiver have their own limit: **ALSA maxvol (%)** for
+Bluetooth in **Configure → Renderers**, **ALSA max volume** for the receiver in the
+Multiroom page. Set them to **6** too before you use them.
+
+**If you change the output device:** moOde remembers **Volume type** and **Max volume** for
+each device, but a device used for the first time takes the current **Max volume**. If the
+new DAC is very quiet, set it back to **100**. The Bluetooth and multiroom limits are shared
+by all devices: if you raise them for another DAC, set them back to **6** before you return
+to the 3.5 mm jack.
 
 ---
 
