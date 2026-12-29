@@ -12,6 +12,10 @@ helps one board could harm another.
 - [PC with an ES8336 codec: built-in output is silent](#pc-with-an-es8336-codec-built-in-output-is-silent)
 - [Orange Pi 3 LTS: headphone jack is silent](#orange-pi-3-lts-headphone-jack-is-silent)
 
+**Sound too loud**
+
+- [Orange Pi 3 LTS: headphone jack is far too loud and distorted](#orange-pi-3-lts-headphone-jack-is-far-too-loud-and-distorted)
+
 **Other**
 
 - [Boot waits about 30 seconds after removing the swap partition](#boot-waits-about-30-seconds-after-removing-the-swap-partition)
@@ -192,6 +196,39 @@ If you hear the music, keep the change:
 ```bash
 sudo alsactl store CARD
 ```
+
+---
+
+## Orange Pi 3 LTS: headphone jack is far too loud and distorted
+
+- **Hardware:** Orange Pi 3 LTS (Allwinner H6, AC200 audio codec), Armbian Trixie.
+- **Symptom:** the sound of the 3.5 mm jack is very loud and distorted. It can come back
+  after each boot.
+- **Cause:** the `Master` volume of this codec amplifies: it goes up to +71 dB, and 0 dB is
+  at about 6 %. moOde expects 0 dB at 100 %, and sets this volume to 100 % at startup when
+  **Volume type** is *Software* or *CamillaDSP*.
+- **Status:** cause confirmed on a real board (December 2026), and the sound is clean at
+  3 %. The settings below have not been checked on the board yet.
+
+**Take off your headphones** until the last step. Then, in **Configure → Audio**, in this
+order:
+
+1. Set the ALSA **Max volume** to **6**. moOde then uses this level instead of 100 %.
+2. Set **Volume type** to *Software* or *CamillaDSP*. The volume knob keeps its full range.
+3. Set the moOde volume low, play something, and check the card. `Master` must show a level
+   close to 0 dB, for example `[-2.25dB]`:
+
+   ```bash
+   amixer -c CARD sget Master
+   ```
+
+If you need the *Hardware* volume type, for example for a multiroom receiver, set
+**Max MPD volume** to **6** as well, then set the volume to 3. The knob only has 6 useful
+steps, but the sender cannot push it any higher.
+
+Bluetooth and the multiroom receiver have their own **ALSA max volume**: Bluetooth in
+**Configure → Renderers**, the receiver in the Multiroom page. Set it to **6** there too
+before you use them.
 
 ---
 
