@@ -383,6 +383,8 @@ CORE_PKGS=(
 	python3 python3-pip
 	udisks2
 	rsync curl wget ca-certificates gnupg
+	# nc: the Radio Browser health check (radio-browser.sh) probes MPD with it.
+	netcat-openbsd
 	triggerhappy
 	# Remote NAS music sources (lib-config -> nasSourceMount): CIFS/SMB and NFS
 	# client mounts, SMB protocol-version probing (nmap) and share browsing.
