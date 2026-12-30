@@ -38,6 +38,7 @@ NOPI_PI_STEPS=(
 	r1038-spotify-svc-off
 	r1038-radio-orphans
 	r1039-headbox-dpkg-old
+	r1039-stations
 	nopi-upmpdcli-repo
 )
 
@@ -204,6 +205,12 @@ pi_r1038_radio_orphans() {
 # install.sh. Remove the config an older headbox package left behind
 pi_r1039_headbox_dpkg_old() {
 	rm -f /usr/share/camilladsp/configs/headbox.yml.dpkg-old
+}
+
+# Holds the 10.3.8 stations too: boxes that ran r1038-stations before upstream
+# published the final 10.3.8 zip (2026-12-04) catch up here
+pi_r1039_stations() {
+	nopi_pi_import_stations "https://dl.cloudsmith.io/public/moodeaudio/m8y/raw/files/moode-stations-update_10.3.9.zip"
 }
 
 #------------------------------------------------------------------------------#
