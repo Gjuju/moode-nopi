@@ -1731,7 +1731,11 @@ fi
 # ALWAYS, not only when the SMB server is enabled: the SMB *client* tools that
 # browse remote NAS shares (nmblookup, smbclient) refuse to run without
 # /etc/samba/smb.conf. With the server on it also serves [Playlists]/[OSDisk].
-if [ -f "$REPO_DIR/etc/samba/smb.overwrite.conf" ]; then
+# A file that is already moOde's is kept, as on a Pi upgrade: it holds the drive
+# shares and the SMB password mode, and nothing would write them back.
+if grep -qxF 'server string = Moode SMB Server' /etc/samba/smb.conf 2>/dev/null; then
+	log "Existing Samba config kept"
+elif [ -f "$REPO_DIR/etc/samba/smb.overwrite.conf" ]; then
 	install -d -m 755 /etc/samba
 	install -m 644 "$REPO_DIR/etc/samba/smb.overwrite.conf" /etc/samba/smb.conf
 	log "Deployed Samba config"
