@@ -2784,7 +2784,7 @@ if [ "$TOUCHMON_SVC" = "1" ]; then
 fi
 
 if [ "$WEBUI_SHOW" = "1" ]; then
-	$(/var/www/util/sysutil.sh clearbrcache)
+	/var/www/util/sysutil.sh clearbrcache
 	# The worker appends kiosk=1 to the app URL (moOde r1037), which is how the
 	# web app detects the local-display kiosk, as on the Pi.
 	exec chromium \
