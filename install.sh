@@ -823,12 +823,14 @@ fi
 # and FAILS TO START -> the WebUI shows "Socket open failed (1001)". Replay
 # moOde's pkgbuild recipe (packages/mpd/build.sh) at a pinned commit: upstream
 # MPD tag + Debian's debian/ + moOde's build-options and selective-resample
-# patches, then hold it like the Pi. Not arch-gated. A build failure only costs
+# patches, then hold it like the Pi. Plus patches/mpd_keep_trailing_slash.patch:
+# MPD 0.25 drops the trailing slash of the URL in a .pls, so the station is no
+# longer found in the queue (duplicates, no logo). Not arch-gated. A build failure only costs
 # selective resampling: the basic SoX resampler works on stock mpd.
 
 log "Phase 1f: mpd with moOde selective-resample patch"
 
-MPD_MOODE_VER="0.25.2-1moode1"
+MPD_MOODE_VER="0.25.2-2moode1"
 MPD_GIT_TAG="v0.25.2"
 MPD_DEBIAN_VER="0.24.18-1"
 MPD_PKGBUILD_URL="https://raw.githubusercontent.com/moode-player/pkgbuild/42376995241647b30f0fea1bd40d44a2b0818386/packages/mpd"
@@ -846,6 +848,7 @@ if ! dpkg_ver_is mpd "$MPD_MOODE_VER"; then
 			&& tar -xJf ../debian.tar.xz \
 			&& patch -p1 < ../moode_build_options.patch \
 			&& patch -p1 < ../selective_resample_mode.patch \
+			&& patch -p1 < "$REPO_DIR/patches/mpd_keep_trailing_slash.patch" \
 			&& DEBEMAIL="moode@moodeaudio.org" DEBFULLNAME="moOde" \
 				dch -b -v "$MPD_MOODE_VER" -D unstable "Support for selective resample mode (moOde patch)" \
 			&& env -u TMPDIR mk-build-deps --install --remove --tool "apt-get -y --no-install-recommends" \
